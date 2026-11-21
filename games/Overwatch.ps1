@@ -21,18 +21,15 @@ $script:OverwatchKeys = [ordered]@{
     'GraphicsAPI'             = @{ Section = 'Render.13'; Allowed = @('Dx11', 'Dx12') }
     'TextureDetail'           = @{ Section = 'Render.13'; Allowed = @('1', '2', '3', '4') }
     'ModelQuality'            = @{ Section = 'Render.13'; Allowed = @('1', '2', '3', '4') }
-    'LightQuality'            = @{ Section = 'Render.13'; Allowed = @('0', '1', '2', '3') }
     'AADetail'                = @{ Section = 'Render.13'; Allowed = @('0', '1', '2', '3') }
     'MaxAnisotropy'           = @{ Section = 'Render.13'; Allowed = @('1', '2', '4', '8', '16') }
     # Overwatch resets 0 to Medium when it saves, so the lowest real level is 1 (Low).
     'DirectionalShadowDetail' = @{ Section = 'Render.13'; Allowed = @('1', '2', '3', '4') }
-    'SimpleDirectionalShadows' = @{ Section = 'Render.13'; Allowed = @('0', '1') }
-    'TranslucentShadowDetail' = @{ Section = 'Render.13'; Allowed = @('0') }
+    # Lighting, refraction, translucent and simple shadows, screen-space reflections and dynamic ambient
+    # are not written: their file values do not match the in-game menu, and forcing them caused white
+    # flashing. Set those in Overwatch's own video menu.
     'SSAOEnabled'             = @{ Section = 'Render.13'; Allowed = @('0', '1') }
     'LocalReflections'        = @{ Section = 'Render.13'; Allowed = @('0', '1') }
-    'SSLRDetailLevel'         = @{ Section = 'Render.13'; Allowed = @('0') }
-    'RefractionDetail'        = @{ Section = 'Render.13'; Allowed = @('0', '1') }
-    'DynamicAmbient'          = @{ Section = 'Render.13'; Allowed = @('0', '1') }
     # Overwatch saves fog as 1-3 (Low-High); it resets anything else to High, so 0 is not offered.
     'LocalFogDetail'          = @{ Section = 'Render.13'; Allowed = @('1', '2', '3') }
     'ShowIntro'               = @{ Section = 'Cinematics.1'; Allowed = @('0', '1') }

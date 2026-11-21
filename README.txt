@@ -1,4 +1,4 @@
-RIFTLINE - APEX PERFORMANCE SUITE 36.0
+RIFTLINE - APEX PERFORMANCE SUITE 37.0
 ======================================
 
 WHAT THIS IS
@@ -19,6 +19,13 @@ QUICK START - ONLY THREE STEPS
 
 That is all most people need. Display, Visuals, Advanced, Launch, and Safety are
 optional. If an action fails, Riftline shows the exact error in the app.
+
+WHAT CHANGED IN 37.0
+--------------------
+- Fixed white flashing in Overwatch. Riftline no longer writes Lighting quality,
+  Refraction, Translucent shadows, Simple shadows, Screen-space reflections or
+  Dynamic ambient light. The values it wrote for them do not match what
+  Overwatch's own menu saves. Set those in Overwatch's video menu instead.
 
 WHAT CHANGED IN 36.0
 --------------------
