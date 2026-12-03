@@ -14,14 +14,8 @@
     <header class="topbar" data-drag-region>
       <button class="brand" data-page="overview" aria-label="Riftline home">
         <span class="brand-mark">R</span>
-        <span><strong>RIFTLINE</strong><small>APEX PERFORMANCE SUITE</small></span>
+        <span><strong>RIFTLINE</strong><small id="brandEdition">APEX PERFORMANCE SUITE</small></span>
       </button>
-      <div class="preset-strip" aria-label="Quick presets" data-game="apex">
-        <span>Preset</span>
-        <button data-profile="Competitive" title="Applies the Competitive native profile now (backed up first)">Competitive</button>
-        <button data-profile="Balanced" title="Applies the Balanced profile now (backed up first)">Balanced</button>
-        <button data-load="quality" title="Loads best-picture values for review — nothing is written until you apply">Visual</button>
-      </div>
       <div class="busy-indicator" id="busyIndicator" aria-live="polite"><i></i><span id="busyLabel">Working…</span></div>
       <div class="top-actions">
         <button class="explain-toggle" id="explainToggle" aria-pressed="true" title="Show or hide a plain-language explanation under every setting"><span>Explain</span><b>On</b></button>
@@ -63,7 +57,7 @@
           <span class="load-label">Pixels drawn<b id="loadPixelsText">—</b></span><i class="load-bar"><i id="loadPixelsBar"></i></i>
         </div>
         <div class="connection" data-game="apex"><i></i><span id="connectionText">Connecting to Apex…</span></div>
-        <div class="build">RIFTLINE <span>BUILD 37 · OFFLINE NATIVE</span></div>
+        <div class="build">RIFTLINE <span>BUILD 38</span></div>
       </div>
     </aside>
 
@@ -80,12 +74,13 @@
           </article>
           <article class="brief-card"><span class="eyebrow">Current target</span><h3 id="currentTarget">2560 × 1440</h3><div class="meter" title="Pixel load compared with your native display"><i id="targetMeter" style="width:100%"></i></div><p id="targetSummary">Native output · low-latency profile · automatic backup</p><button class="text-button" data-page="display">Tune display settings <span>→</span></button></article>
         </div>
-        <div class="section-heading"><div><p class="eyebrow">Performance profiles</p><h2>Pick the trade-off you want</h2></div><p>Every preset is reversible. Resolution-changing profiles are labeled clearly.</p></div>
+        <div class="section-heading"><div><p class="eyebrow">Step 1 · Try a look</p><h2>Load a preset to review</h2></div><p>These only fill in the settings. Nothing changes in Apex until you press Apply changes.</p></div>
         <div class="preset-capture-grid" aria-label="Real Apex preset comparisons">
           <button data-load="fps" style="--capture:url('../assets/previews/preset_competitive.webp')"><span>Competitive</span><strong>Clean visibility</strong><small>Real in-game capture</small></button>
           <button data-load="balanced" style="--capture:url('../assets/previews/preset_balanced.webp')"><span>Balanced</span><strong>Detail + frames</strong><small>Real in-game capture</small></button>
           <button data-load="quality" style="--capture:url('../assets/previews/preset_ultra.webp')"><span>Ultra</span><strong>Full atmosphere</strong><small>Real in-game capture</small></button>
         </div>
+        <div class="section-heading"><div><p class="eyebrow">Or · One click</p><h2>Apply a full profile now</h2></div><p>These save straight to Apex, backed up first. Some change your resolution; each card says so.</p></div>
         <div class="profile-grid">
           <button class="profile-card competitive" data-profile="Competitive"><span>Competitive native</span><strong>Maximum clarity.<br>Minimum noise.</strong><small>Native resolution · uncapped FPS</small><em>Apply profile</em></button>
           <button class="profile-card smooth" data-profile="Performance1080"><span>Smooth 1080p</span><strong>Stable frames.<br>Sharp image.</strong><small>1920 × 1080 · 144 FPS</small><em>Apply profile</em></button>
@@ -331,6 +326,7 @@
   </div>
 
   <div class="review-drawer" id="reviewDrawer" aria-hidden="true"><div class="drawer-scrim" data-close-review></div><aside><div class="drawer-heading"><div><span class="eyebrow">Before you apply</span><h2>Review changes</h2><p class="drawer-sub" id="reviewSummary">Compared with what Apex is using right now.</p></div><button data-close-review>×</button></div><div id="reviewList" class="review-list"><div class="empty-review"><strong>No pending changes</strong><span>Adjust any setting and it will appear here.</span></div></div><div class="drawer-footer"><button class="button button-dark" data-discard-all>Discard all</button><button class="button button-primary" data-apply>Apply all changes</button></div></aside></div>
+  <div class="change-bar" id="changeBar" data-game="apex" hidden><span><b id="changeBarCount">0</b> <em id="changeBarWord">changes</em> not applied yet</span><button data-open-review>Review</button><button data-discard-all>Discard</button><button class="button button-primary" data-apply>Apply changes</button></div>
   <div class="modal-root" id="modalRoot"></div>
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
   <div class="loading-screen" id="loadingScreen"><div class="loading-brand"><span>R</span><strong>RIFTLINE</strong><small>Starting the offline performance engine</small><i></i></div></div>

@@ -244,7 +244,7 @@ document.addEventListener('change', event => {
 });
 window.addEventListener('focus', () => { if (current && riftlineGames.active === current && !busy && !Object.keys(changes()).length) load(current); });
 
-api('/api/ue-list').then(result => {
+(window.riftlineReady || Promise.resolve({})).then(ready => ready?.edition === 'apex' ? { games: [] } : api('/api/ue-list')).then(result => {
   (result.games || []).filter(game => game.detected).forEach(game => {
     riftlineGames.register(game.id, { name: game.name, home: 'unreal', family: 'unreal', onSelect: id => { if (id !== current || !state) load(id); } });
   });

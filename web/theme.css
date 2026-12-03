@@ -339,3 +339,58 @@ body.app-idle *, body.app-idle *::before, body.app-idle *::after { animation-pla
 .all-actions button:first-child { background: linear-gradient(135deg, var(--red), #ff6d42); border-color: transparent; color: #fff; }
 .all-empty { padding: 28px; text-align: center; color: var(--muted); background: var(--card); border: 1px dashed var(--line-strong); border-radius: 10px; }
 @media (max-width: 1180px) { .all-row { grid-template-columns: 1fr; } .all-actions { grid-auto-flow: column; justify-content: start; } .all-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ===================== Build 38: calmer, clearer, steadier ===================== */
+/* Idle mode used to pause every animation, which could freeze a page half faded in.
+   Now animations simply stop, so everything always shows in its finished state. */
+body.app-idle *, body.app-idle *::before, body.app-idle *::after { animation: none !important; animation-play-state: running !important; }
+
+/* Quieter labels: small grey caps instead of red everywhere, so headings and values stand out. */
+.eyebrow { color: #8b98a8; letter-spacing: .12em; }
+.page-heading .eyebrow, .section-heading .eyebrow { color: #ff8c7e; }
+.page-heading h1 { font-size: clamp(30px, 2.6vw, 42px); }
+.page-heading { margin-bottom: 22px; }
+.page-heading > div > p:last-child { max-width: 760px; font-size: 14.5px; }
+.guide-pick { color: #9fe0bf; }
+.setting-card code, .command-card code { color: #9fb3c8; }
+
+/* Bigger, easier text in the dense places. */
+.setting-title p, .toggle-card p { font-size: 12.5px; }
+.group-heading small, .detail-stats span, .hardware-card span, .path-card span, .safety-action span { font-size: 11px; }
+.guide-chips, .guide-chips span { font-size: 11px; }
+.choice-row button, .segmented button { font-size: 12px; }
+.resolution-fields label, .dual-fields label, .fov-fields label { font-size: 11px; }
+.control-row select, .setting-card select { font-size: 13px; }
+.review-item span, .review-item strong { font-size: 12.5px; }
+.toast strong { font-size: 13px; }
+.toast span { font-size: 12px; }
+
+/* Sidebar: never cut off; the footer scrolls with it on short windows. */
+.sidebar { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #2a3240 transparent; }
+.sidebar-footer { padding-top: 12px; }
+.build { white-space: nowrap; }
+.game-switch button { font-size: 11.5px; padding: 9px 4px; }
+
+/* Apex edition: Apex only. */
+body.edition-apex #gameSwitch,
+body.edition-apex .nav-item[data-page="games"],
+body.edition-apex .page[data-page-panel="games"] { display: none !important; }
+body.edition-apex .brand small { color: #ff8c7e; }
+
+/* A clear bar for changes that are not applied yet. */
+.change-bar { position: fixed; left: calc(50% + 114px); bottom: 18px; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 18px; border: 1px solid rgba(255, 140, 126, .35); border-radius: 14px; background: rgba(14, 19, 27, .96); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); backdrop-filter: blur(16px); animation: changeBarIn .25s cubic-bezier(.2, .7, .2, 1); }
+.change-bar[hidden], body:not([data-family="apex"]) .change-bar { display: none; }
+.change-bar > span { margin-right: 8px; color: #dbe2e9; font-size: 13px; white-space: nowrap; }
+.change-bar > span b { color: #ff9a8d; }
+.change-bar > span em { font-style: normal; }
+.change-bar > button:not(.button) { height: 38px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 9px; background: #151d28; color: #dfe5eb; font-size: 12px; font-weight: 700; cursor: pointer; }
+.change-bar > button:not(.button):hover { border-color: rgba(255, 255, 255, .35); }
+.change-bar .button { height: 38px; }
+body.has-change-bar .workspace { padding-bottom: 96px; }
+@keyframes changeBarIn { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translateX(-50%); } }
+
+/* Overview: two clearly different kinds of preset. */
+.profile-grid { margin-top: 4px; }
+.preset-capture-grid + .section-heading { margin-top: 30px; }
+/* With the preset strip gone, keep the action buttons on the right of the title bar. */
+.topbar .top-actions { grid-column: 3; justify-self: end; }

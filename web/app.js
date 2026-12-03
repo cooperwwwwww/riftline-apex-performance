@@ -88,6 +88,12 @@ const previewCatalog = {
 };
 
 /* ---------- Engine bridge ---------- */
+// Resolves with the engine state once it has loaded, so other scripts know the edition before they start.
+let resolveReady;
+window.riftlineReady = new Promise(resolve => { resolveReady = resolve; });
+const isApexEdition = () => document.body.classList.contains('edition-apex');
+// No action takes this long; if the engine never answers, the window must not stay stuck on "Working".
+const NATIVE_TIMEOUT_MS = 120000;
 if (hasNativeBridge) {
   window.chrome.webview.addEventListener('message', event => {
     const message = event.data || {};
@@ -108,8 +114,14 @@ async function api(path, body) {
     }
     const id = `r${Date.now()}-${++nativeRequestId}`;
     return new Promise((resolve, reject) => {
-      nativePending.set(id, { resolve, reject });
-      window.chrome.webview.postMessage({ kind: 'api', id, path, body: body || {} });
+      const timer = setTimeout(() => {
+        if (!nativePending.has(id)) return;
+        nativePending.delete(id);
+        reject(new Error('Riftline\'s engine did not answer. Try again; if it keeps happening, close Riftline and open it again.'));
+      }, NATIVE_TIMEOUT_MS);
+      nativePending.set(id, { resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); } });
+      try { window.chrome.webview.postMessage({ kind: 'api', id, path, body: body || {} }); }
+      catch (error) { nativePending.delete(id); clearTimeout(timer); reject(new Error('Could not reach Riftline\'s engine. Close Riftline and open it again.')); }
     });
   }
   const options = { headers: { 'X-Riftline-Token': token } };
@@ -310,6 +322,13 @@ function scheduleReview() {
 function renderReview() {
   const changes = pendingChanges();
   $('#reviewCount').textContent = changes.length;
+  const bar = $('#changeBar');
+  if (bar) {
+    bar.hidden = !changes.length;
+    $('#changeBarCount').textContent = changes.length;
+    $('#changeBarWord').textContent = changes.length === 1 ? 'change' : 'changes';
+    document.body.classList.toggle('has-change-bar', changes.length > 0);
+  }
   $('.review-button')?.classList.toggle('has-changes', changes.length > 0);
   const perPage = {};
   changes.forEach(change => { perPage[change.page] = (perPage[change.page] || 0) + 1; });
@@ -892,6 +911,7 @@ function searchSettings(query) {
   const family = document.body.dataset.family || 'apex';
   const match = (item, term) => item.keywords.includes(term) || (window.riftlineFind?.fuzzy(term, item.keywords) ?? false);
   return searchIndex.map(item => {
+    if (isApexEdition() && item.game && item.game !== 'apex') return null;
     const title = item.title.toLowerCase();
     if (!terms.every(term => match(item, term))) return null;
     // Settings for the game you have selected come first; exact words beat typo matches.
@@ -1011,14 +1031,14 @@ function bindEvents() {
     const jump = event.target.closest('[data-review-jump]');
     if (jump) { closeReview(); goToElement(elementForKey(jump.dataset.reviewJump)); }
   });
-  $('[data-discard-all]')?.addEventListener('click', async () => {
+  $$('[data-discard-all]').forEach(button => button.addEventListener('click', async () => {
     const changes = pendingChanges();
     if (!changes.length) { closeReview(); return; }
     const choice = await askUser({ title: `Discard ${changes.length} ${changes.length === 1 ? 'change' : 'changes'}?`, body: 'Every control returns to the value Apex is using now.', confirm: 'Discard', tone: 'danger' });
     if (!choice) return;
     changes.forEach(change => revertKey(change.key));
     showToast('Changes discarded', 'Everything matches your current Apex files again.');
-  });
+  }));
   $('[data-copy-command]').addEventListener('click', async () => {
     const ok = await copyText(buildCommand());
     showToast(ok ? 'Command copied' : 'Could not copy', ok ? 'Paste it into Steam → Apex → Properties → Launch options if you launch outside Riftline.' : 'Select the command text and copy it manually.', ok ? 'success' : 'error');
@@ -1182,11 +1202,20 @@ function hydrate(state) {
   if (state.apexRunning) showToast('Apex is running', 'Close Apex completely before applying changes.', 'error');
 }
 
+function setEdition(edition) {
+  const apexOnly = edition === 'apex';
+  document.body.classList.toggle('edition-apex', apexOnly);
+  const label = $('#brandEdition');
+  if (label) label.textContent = apexOnly ? 'APEX EDITION' : 'APEX PERFORMANCE SUITE';
+  document.title = apexOnly ? 'Riftline Apex' : 'Riftline';
+}
+
 async function start() {
   bindEvents();
   buildSearchIndex();
-  try { hydrate(await api('/api/state')); }
+  try { const state = await api('/api/state'); setEdition(state.edition); hydrate(state); resolveReady(state); }
   catch (error) {
+    resolveReady({ edition: 'all' });
     showToast('Riftline could not connect', error.message, 'error');
     $('.connection').classList.add('offline');
     $('#connectionText').textContent = 'Engine connection failed';

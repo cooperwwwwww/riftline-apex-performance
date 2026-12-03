@@ -1,4 +1,4 @@
-RIFTLINE - APEX PERFORMANCE SUITE 37.0
+RIFTLINE - APEX PERFORMANCE SUITE 38.0
 ======================================
 
 WHAT THIS IS
@@ -19,6 +19,24 @@ QUICK START - ONLY THREE STEPS
 
 That is all most people need. Display, Visuals, Advanced, Launch, and Safety are
 optional. If an action fails, Riftline shows the exact error in the app.
+
+WHAT CHANGED IN 38.0
+--------------------
+- New Apex edition. The "Riftline Apex" desktop shortcut (or Riftline-Apex.vbs)
+  opens Riftline with Apex Legends only: no game switcher, no Overwatch or other
+  games, and no scans for them at startup, so it opens faster.
+  CREATE-DESKTOP-SHORTCUT.cmd now makes both shortcuts.
+- Cleaner look: larger text in the busy places, quieter labels, and a sidebar
+  that scrolls instead of cutting off its bottom on short windows.
+- A bar at the bottom shows how many changes are not applied yet, with Review,
+  Discard and Apply right there.
+- Removed the title-bar presets. Two of them applied at once and one did not,
+  which was confusing. The Overview now separates "load a preset to review"
+  from "apply a full profile now".
+- Fixes: a page could freeze half faded in if Riftline lost focus while it
+  opened; an action could leave Riftline stuck on "Working" if the engine never
+  answered (it now gives up after two minutes with a clear message); and the
+  saved game is only restored after the engine has started.
 
 WHAT CHANGED IN 37.0
 --------------------

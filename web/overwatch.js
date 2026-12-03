@@ -17,7 +17,7 @@ let savedGame = 'apex';
 try { savedGame = localStorage.getItem('riftline.game') || 'apex'; } catch {}
 
 /* ---------- Game switcher ---------- */
-function setGame(game, { openHome = true } = {}) {
+function setGame(game, { openHome = true, remember = true } = {}) {
   if (!GAMES[game]) game = 'apex';
   activeGame = game;
   const def = GAMES[game];
@@ -27,7 +27,7 @@ function setGame(game, { openHome = true } = {}) {
     const on = button.dataset.switchGame === game;
     button.classList.toggle('active', on); button.setAttribute('aria-checked', String(on));
   });
-  try { localStorage.setItem('riftline.game', game); } catch {}
+  if (remember) { try { localStorage.setItem('riftline.game', game); } catch {} }
   def.onSelect?.(game);
   if (openHome) originalOpenPage(def.home);
   if (game === 'overwatch' && !owState) loadOverwatch();
@@ -39,7 +39,7 @@ function register(id, def) {
   const button = document.createElement('button');
   button.dataset.switchGame = id; button.setAttribute('role', 'radio'); button.textContent = def.name;
   $('#gameSwitch')?.appendChild(button);
-  if (savedGame === id) setGame(id);
+  if (savedGame === id && ready && !document.body.classList.contains('edition-apex')) setGame(id);
 }
 
 // Opening a page that belongs to another game (from search, links or the guide) switches game first.
@@ -273,8 +273,15 @@ async function clearOwCache() {
   try { const result = await api('/api/ow-clear-cache', {}); owState = result.state; fillOverwatch(); showToast('Shader cache cleared', result.message); }
   catch (error) { showToast('The cache was not cleared', error.message, 'error'); }
 }
-window.addEventListener('focus', () => { if (activeGame === 'overwatch' && !owBusy && Object.keys(owChanges()).length === 0) loadOverwatch(); });
+window.addEventListener('focus', () => { if (ready && activeGame === 'overwatch' && !owBusy && Object.keys(owChanges()).length === 0) loadOverwatch(); });
 
-setGame(GAMES[savedGame] ? savedGame : 'apex');
+// Apex shows while the engine starts (the loading screen covers it). The Apex edition never loads other games.
+let ready = false;
+setGame('apex', { openHome: false, remember: false });
+(window.riftlineReady || Promise.resolve({})).then(state => {
+  ready = true;
+  if (state?.edition === 'apex') return;
+  if (savedGame !== 'apex' && GAMES[savedGame]) setGame(savedGame);
+});
 window.riftlineGames = { setGame, register, loadOverwatch, owChanges, get active() { return activeGame; } };
 })();

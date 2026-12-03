@@ -1569,7 +1569,9 @@ function Get-RiftlineState {
         installedVoiceLanguages = @(Get-InstalledApexVoiceLanguages)
         current = (Get-RiftlineCurrentSettings)
         apexRunning = (Test-ApexRunning)
-        version = 37
+        # The "Riftline Apex" shortcut starts Riftline with RIFTLINE_EDITION=apex: Apex only, no other games.
+        edition = $(if ("$env:RIFTLINE_EDITION" -eq 'apex') { 'apex' } else { 'all' })
+        version = 38
     }
 }
 
