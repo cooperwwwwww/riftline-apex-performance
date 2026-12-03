@@ -22,6 +22,9 @@ optional. If an action fails, Riftline shows the exact error in the app.
 
 WHAT CHANGED IN 40.0
 --------------------
+- Apex edition as the default: put a file named edition.txt containing apex in
+  %LOCALAPPDATA%\ApexPerformanceHelper, and Riftline.exe (and taskbar pins)
+  opens the Apex edition. Riftline-All.vbs opens every game either way.
 - PC Check can now fix things for you. Safe problems get a Fix it button, and
   Fix all handles every one at once. Fixes it can make:
     Game Mode on, background recording off, mouse acceleration off,

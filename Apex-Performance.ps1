@@ -1603,6 +1603,19 @@ function Get-RiftlineCurrentSettings {
     return [pscustomobject]$current
 }
 
+function Get-RiftlineEdition {
+    # Riftline-Apex.vbs sets RIFTLINE_EDITION=apex and Riftline-All.vbs sets it to all. Without either,
+    # edition.txt in the helper folder holds this PC's default ("apex"), so Riftline.exe itself, for
+    # example from a taskbar pin, can open the Apex edition.
+    $fromEnv = "$env:RIFTLINE_EDITION".Trim().ToLowerInvariant()
+    if ($fromEnv -in @('apex', 'all')) { return $fromEnv }
+    try {
+        $path = Join-Path (Join-Path $env:LOCALAPPDATA 'ApexPerformanceHelper') 'edition.txt'
+        if ((Test-Path -LiteralPath $path) -and ([System.IO.File]::ReadAllText($path).Trim().ToLowerInvariant() -eq 'apex')) { return 'apex' }
+    } catch { }
+    return 'all'
+}
+
 function Get-RiftlineState {
     $hardware = Get-HardwareRecommendation
     $native = Get-NativeResolution
@@ -1630,8 +1643,7 @@ function Get-RiftlineState {
         installedVoiceLanguages = @(Get-InstalledApexVoiceLanguages)
         current = (Get-RiftlineCurrentSettings)
         apexRunning = (Test-ApexRunning)
-        # The "Riftline Apex" shortcut starts Riftline with RIFTLINE_EDITION=apex: Apex only, no other games.
-        edition = $(if ("$env:RIFTLINE_EDITION" -eq 'apex') { 'apex' } else { 'all' })
+        edition = (Get-RiftlineEdition)
         version = 40
     }
 }

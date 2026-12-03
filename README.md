@@ -14,6 +14,8 @@ Every change can be undone. Riftline backs up your settings files before it writ
 
 Both versions are in the same folder and share the same settings, backups and profiles.
 
+**To make Apex-only the default**, so `Riftline.exe` and a taskbar pin open Riftline Apex: create a file named `edition.txt` containing `apex` in `%LOCALAPPDATA%\ApexPerformanceHelper`. With that file in place, `Riftline-All.vbs` still opens every game.
+
 ## Get it
 
 1. Click the green **Code** button above, then **Download ZIP**.
