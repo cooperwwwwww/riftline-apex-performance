@@ -1,4 +1,4 @@
-RIFTLINE - APEX PERFORMANCE SUITE 38.0
+RIFTLINE - APEX PERFORMANCE SUITE 39.0
 ======================================
 
 WHAT THIS IS
@@ -19,6 +19,17 @@ QUICK START - ONLY THREE STEPS
 
 That is all most people need. Display, Visuals, Advanced, Launch, and Safety are
 optional. If an action fails, Riftline shows the exact error in the app.
+
+WHAT CHANGED IN 39.0
+--------------------
+- Opens about twice as fast. Finding your CPU and graphics card took over a
+  second every start; the answer is now kept for three days (hardware.json in
+  the ApexPerformanceHelper folder; delete it to check again sooner).
+- Undo button right in the "Settings applied" and "Profile applied" messages.
+  It asks first, then restores the backup made just before that change.
+- Riftline no longer re-reads Apex a second time right after opening.
+- Messages no longer cover the unapplied-changes bar, and the texture budget
+  list is wide enough to show its full names.
 
 WHAT CHANGED IN 38.0
 --------------------

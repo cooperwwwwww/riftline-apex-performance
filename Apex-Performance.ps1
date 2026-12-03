@@ -534,15 +534,37 @@ function Get-ProfileValues {
     return $values
 }
 
-function Get-HardwareRecommendation {
+function Get-HardwareNames {
+    # Asking Windows for the CPU and GPU takes over a second, which was most of Riftline's start-up time.
+    # The answer is kept for three days; a new graphics card shows up after that or when the file is deleted.
+    $cachePath = Join-Path (Join-Path $env:LOCALAPPDATA 'ApexPerformanceHelper') 'hardware.json'
+    try {
+        if ((Test-Path -LiteralPath $cachePath) -and (((Get-Date) - (Get-Item -LiteralPath $cachePath).LastWriteTime).TotalDays -lt 3)) {
+            $cached = [System.IO.File]::ReadAllText($cachePath) | ConvertFrom-Json
+            if ($cached.cpu -and @($cached.gpus).Count -gt 0) { return [pscustomobject]@{ CPU = [string]$cached.cpu; GPUs = @($cached.gpus | ForEach-Object { [string]$_ }) } }
+        }
+    } catch { }
     $cpuName = 'Unknown CPU'
     $gpuNames = @('Unknown GPU')
-    try { $cpuName = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim() } catch { }
+    $found = $false
+    try { $cpuName = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim(); $found = $true } catch { }
     try {
         $detected = @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name.Trim() } | Where-Object { $_ })
-        if ($detected.Count -gt 0) { $gpuNames = $detected }
-    } catch { }
-    $gpuText = $gpuNames -join ' + '
+        if ($detected.Count -gt 0) { $gpuNames = $detected } else { $found = $false }
+    } catch { $found = $false }
+    if ($found) {
+        try {
+            [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $cachePath))
+            [System.IO.File]::WriteAllText($cachePath, ([pscustomobject]@{ cpu = $cpuName; gpus = @($gpuNames) } | ConvertTo-Json -Compress), [System.Text.UTF8Encoding]::new($false))
+        } catch { }
+    }
+    return [pscustomobject]@{ CPU = $cpuName; GPUs = @($gpuNames) }
+}
+
+function Get-HardwareRecommendation {
+    $names = Get-HardwareNames
+    $cpuName = $names.CPU
+    $gpuText = @($names.GPUs) -join ' + '
 
     $profile = 'Performance1080'
     $label = '1080P PERFORMANCE'
@@ -1571,7 +1593,7 @@ function Get-RiftlineState {
         apexRunning = (Test-ApexRunning)
         # The "Riftline Apex" shortcut starts Riftline with RIFTLINE_EDITION=apex: Apex only, no other games.
         edition = $(if ("$env:RIFTLINE_EDITION" -eq 'apex') { 'apex' } else { 'all' })
-        version = 38
+        version = 39
     }
 }
 

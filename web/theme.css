@@ -394,3 +394,12 @@ body.has-change-bar .workspace { padding-bottom: 96px; }
 .preset-capture-grid + .section-heading { margin-top: 30px; }
 /* With the preset strip gone, keep the action buttons on the right of the title bar. */
 .topbar .top-actions { grid-column: 3; justify-self: end; }
+/* Undo right in the "applied" message. */
+.toast.has-action { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; align-items: center; }
+.toast.has-action > strong, .toast.has-action > span { grid-column: 1; }
+.toast-action { grid-column: 2; grid-row: 1 / span 2; height: 34px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: #1b2532; color: #fff; font-size: 12px; font-weight: 750; cursor: pointer; }
+.toast-action:hover { background: #253245; }
+/* The texture budget names are long ("Very High · 8 GB VRAM"). */
+#textureBudget { min-width: 180px; }
+/* Messages sit above the change bar instead of covering it. */
+body.has-change-bar .toast-stack { bottom: 84px; }

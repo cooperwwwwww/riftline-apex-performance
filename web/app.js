@@ -160,14 +160,23 @@ async function withBusy(label, task) {
 }
 
 /* ---------- Feedback ---------- */
-function showToast(title, message = '', type = 'success') {
+// An optional action ({ label, run }) adds a button, such as Undo, and keeps the message up longer.
+function showToast(title, message = '', type = 'success', action = null) {
   const toast = document.createElement('div');
-  toast.className = `toast ${type}`;
+  toast.className = `toast ${type}${action ? ' has-action' : ''}`;
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
   toast.innerHTML = `<strong>${escapeHtml(title)}</strong>${message ? `<span>${escapeHtml(message)}</span>` : ''}`;
+  if (action) {
+    const button = document.createElement('button');
+    button.className = 'toast-action'; button.textContent = action.label;
+    button.addEventListener('click', () => { toast.remove(); action.run(); });
+    toast.append(button);
+  }
   $('#toastStack').append(toast);
-  setTimeout(() => toast.remove(), type === 'error' ? 6500 : 4200);
+  setTimeout(() => toast.remove(), action ? 12000 : type === 'error' ? 6500 : 4200);
 }
+// Undo goes through the same confirmed restore as Safety → Restore newest backup.
+const undoAction = { label: 'Undo', run: () => $('[data-action="restore-latest"]')?.click() };
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[char]));
@@ -832,7 +841,7 @@ async function applyAll() {
       const response = await api('/api/apply', collectSettings());
       applyLiveState(response.live);
       closeReview();
-      showToast('Settings applied', response.message || 'Backup created and changes saved.');
+      showToast('Settings applied', response.message || 'Backup created and changes saved.', 'success', undoAction);
       return true;
     } catch (error) { showToast('Could not apply settings', error.message, 'error'); return false; }
   });
@@ -850,7 +859,7 @@ async function applyProfile(profile) {
       const result = await api('/api/profile', { profile });
       applyLiveState(result.live);
       setActiveProfileUI(result.activeProfile || { type: 'built-in', name: profile });
-      showToast('Profile applied', result.message || `${profile} is ready.`);
+      showToast('Profile applied', result.message || `${profile} is ready.`, 'success', undoAction);
     } catch (error) { showToast('Could not apply profile', error.message, 'error'); }
   });
 }
@@ -1090,7 +1099,7 @@ function bindEvents() {
         const result = await api('/api/custom-apply', { name });
         applyLiveState(result.live);
         setActiveProfileUI(result.activeProfile || { type: 'custom', name });
-        showToast('Profile applied', result.message);
+        showToast('Profile applied', result.message, 'success', undoAction);
       }
       catch(error) { showToast('Could not apply profile', error.message, 'error'); }
     });
@@ -1213,7 +1222,8 @@ function setEdition(edition) {
 async function start() {
   bindEvents();
   buildSearchIndex();
-  try { const state = await api('/api/state'); setEdition(state.edition); hydrate(state); resolveReady(state); }
+  // The state was just read, so the focus event that follows start-up does not need to read it again.
+  try { const state = await api('/api/state'); setEdition(state.edition); hydrate(state); resolveReady(state); lastGameRefresh = Date.now(); }
   catch (error) {
     resolveReady({ edition: 'all' });
     showToast('Riftline could not connect', error.message, 'error');
