@@ -496,23 +496,62 @@ async function runPcCheck() {
   const list = $('#pcCheckList');
   if (!list) return;
   list.innerHTML = '<div class="pc-loading"><i></i>Checking your PC… this takes a few seconds.</div>';
+  try { renderPcCheck(await api('/api/pc-check', {})); }
+  catch (error) {
+    list.innerHTML = `<div class="pc-loading error">PC Check could not run: ${escapeHtml(error.message)}</div>`;
+  }
+}
+
+// One-click fixes change only your own Windows settings or the power plan, and can all be undone.
+let pcFixBusy = false;
+async function runPcFix(ids, label) {
+  if (pcFixBusy || !ids.length) return;
+  const many = ids.length > 1;
+  const choice = await askUser({
+    title: many ? `Fix ${ids.length} Windows settings?` : `Fix ${label}?`,
+    body: 'Riftline changes only your own Windows settings (and the power plan), with no admin rights. It saves the old values first, so Undo PC fixes puts everything back.',
+    confirm: many ? 'Fix them' : 'Fix it'
+  });
+  if (choice !== 'confirm') return;
+  pcFixBusy = true;
+  $$('[data-pc-fix], [data-pc-fix-all]').forEach(button => { button.disabled = true; });
   try {
-    const result = await api('/api/pc-check', {});
+    const result = await api('/api/pc-fix', { ids });
+    renderPcCheck(result);
+    const failed = Number(result.failedCount || 0);
+    showToast(failed ? 'Some fixes did not apply' : 'Fixed', result.message || '', failed ? 'error' : 'success', failed ? null : { label: 'Undo', run: undoPcFixes });
+  } catch (error) { showToast('Nothing was changed', error.message, 'error'); }
+  finally { pcFixBusy = false; $$('[data-pc-fix], [data-pc-fix-all]').forEach(button => { button.disabled = false; }); }
+}
+async function undoPcFixes() {
+  const choice = await askUser({ title: 'Undo every PC fix?', body: 'Every Windows setting Riftline changed goes back to exactly how it was before.', confirm: 'Undo PC fixes' });
+  if (choice !== 'confirm') return;
+  try { const result = await api('/api/pc-undo', {}); renderPcCheck(result); showToast('PC fixes undone', result.message || ''); }
+  catch (error) { showToast('Could not undo', error.message, 'error'); }
+}
+
+function renderPcCheck(result) {
+  const list = $('#pcCheckList');
+  if (!list) return;
+  {
     pcCheckLoaded = true;
     const rank = { warn: 0, info: 1, good: 2 };
     const checks = (result.checks || []).slice().sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
     const warn = checks.filter(check => check.status === 'warn').length;
     $('#pcCheckSummary').textContent = warn ? `${warn} thing${warn === 1 ? '' : 's'} worth fixing` : 'Everything checked looks good';
     $('#pcCheckSummary').dataset.state = warn ? 'warn' : 'good';
+    const fixable = checks.filter(check => check.fixId && check.status !== 'good');
+    const fixAll = $('[data-pc-fix-all]');
+    if (fixAll) { fixAll.hidden = fixable.length < 2; fixAll.dataset.ids = fixable.map(check => check.fixId).join(','); fixAll.textContent = `Fix all ${fixable.length}`; }
+    const undo = $('[data-pc-undo]');
+    if (undo) undo.hidden = !result.canUndo;
     list.innerHTML = checks.map(check => `
       <article class="pc-check ${escapeHtml(check.status)}">
         <div class="pc-check-head"><span class="pc-status">${STATUS_TEXT[check.status] || ''}</span><h3>${escapeHtml(check.title)}</h3><strong>${escapeHtml(check.value || '')}</strong></div>
         <p>${escapeHtml(check.detail || '')}</p>
         ${check.fix ? `<p class="pc-fix"><b>How to fix</b>${escapeHtml(check.fix)}</p>` : ''}
-        ${check.open ? `<button class="button button-dark" data-open-setting="${escapeHtml(check.open)}">${escapeHtml(check.openLabel || 'Open Windows setting')}</button>` : ''}
+        <div class="pc-buttons">${check.fixId && check.status !== 'good' ? `<button class="button button-primary" data-pc-fix="${escapeHtml(check.fixId)}" data-pc-label="${escapeHtml(check.title)}">Fix it</button>` : ''}${check.open ? `<button class="button button-dark" data-open-setting="${escapeHtml(check.open)}">${escapeHtml(check.openLabel || 'Open Windows setting')}</button>` : ''}</div>
       </article>`).join('') || '<div class="pc-loading">No checks could run on this PC.</div>';
-  } catch (error) {
-    list.innerHTML = `<div class="pc-loading error">PC Check could not run: ${escapeHtml(error.message)}</div>`;
   }
 }
 
@@ -549,6 +588,11 @@ function bind() {
         .catch(error => showToast('Could not open that setting', error.message, 'error'));
     }
     if (event.target.closest('[data-pc-check]')) runPcCheck();
+    const fix = event.target.closest('[data-pc-fix]');
+    if (fix) runPcFix([fix.dataset.pcFix], fix.dataset.pcLabel);
+    const fixAll = event.target.closest('[data-pc-fix-all]');
+    if (fixAll) runPcFix(fixAll.dataset.ids.split(',').filter(Boolean), '');
+    if (event.target.closest('[data-pc-undo]')) undoPcFixes();
     if (event.target.closest('[data-page="pccheck"]') && !pcCheckLoaded) runPcCheck();
     if (event.target.closest('#explainToggle')) setExplain(!document.body.classList.contains('explain-on'));
     if (event.target.closest('[data-copy-setup]')) {

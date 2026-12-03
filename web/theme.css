@@ -403,3 +403,9 @@ body.has-change-bar .workspace { padding-bottom: 96px; }
 #textureBudget { min-width: 180px; }
 /* Messages sit above the change bar instead of covering it. */
 body.has-change-bar .toast-stack { bottom: 84px; }
+
+/* Build 40: PC Check fixes */
+.pc-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-buttons:empty { display: none; }
+.pc-check-actions .button[hidden] { display: none; }
+.pc-check-actions { flex-wrap: wrap; justify-content: flex-end; }

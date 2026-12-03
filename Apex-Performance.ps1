@@ -283,14 +283,15 @@ function Get-RegistryValueOrNull {
     try { return (Get-ItemProperty -LiteralPath $Path -Name $Name -ErrorAction Stop).$Name } catch { return $null }
 }
 
-# Read-only Windows checks for the PC Check page. Nothing here changes the system;
-# each warning links to the matching Windows Settings page instead.
+# Windows checks for the PC Check page. Reading changes nothing. Checks with a fixId can be fixed
+# with one click (games\PcFixes.ps1); the rest link to the matching Windows Settings page.
 function Get-RiftlinePcCheck {
     $checks = New-Object System.Collections.Generic.List[object]
     $add = {
-        param($Id, $Title, $Status, $Value, $Detail, $Fix, $Open, $OpenLabel)
-        $checks.Add([pscustomobject]@{ id = $Id; title = $Title; status = $Status; value = $Value; detail = $Detail; fix = $Fix; open = $Open; openLabel = $OpenLabel })
+        param($Id, $Title, $Status, $Value, $Detail, $Fix, $Open, $OpenLabel, $FixId)
+        $checks.Add([pscustomobject]@{ id = $Id; title = $Title; status = $Status; value = $Value; detail = $Detail; fix = $Fix; open = $Open; openLabel = $OpenLabel; fixId = $(if ($FixId) { $FixId } else { '' }) })
     }
+    $fixed = Get-PcFixState
 
     $video = @()
     try { $video = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.CurrentHorizontalResolution }) } catch { }
@@ -322,18 +323,16 @@ function Get-RiftlinePcCheck {
     }
 
     # Game Mode: missing value means Windows' default, which is on.
-    $gameMode = Get-RegistryValueOrNull -Path 'HKCU:\Software\Microsoft\GameBar' -Name 'AutoGameModeEnabled'
-    if ($null -ne $gameMode -and [int]$gameMode -eq 0) {
-        & $add 'gamemode' 'Windows Game Mode' 'warn' 'Off' 'Game Mode stops Windows Update and background apps from grabbing CPU time while you play.' 'Turn Game Mode on.' 'gaming-gamemode' 'Open Game Mode'
+    if (-not $fixed.gamemode) {
+        & $add 'gamemode' 'Windows Game Mode' 'warn' 'Off' 'Game Mode stops Windows Update and background apps from grabbing CPU time while you play.' 'Turn Game Mode on.' 'gaming-gamemode' 'Open Game Mode' 'gamemode'
     } else {
         & $add 'gamemode' 'Windows Game Mode' 'good' 'On' 'Windows gives Apex priority over background work while it runs.' '' '' ''
     }
 
     # Background recording (Game Bar captures) records the last minutes all the time.
     $dvr = Get-RegistryValueOrNull -Path 'HKCU:\System\GameConfigStore' -Name 'GameDVR_Enabled'
-    $capture = Get-RegistryValueOrNull -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name 'HistoricalCaptureEnabled'
-    if (($null -ne $capture -and [int]$capture -eq 1)) {
-        & $add 'capture' 'Background recording' 'warn' 'Recording' 'Windows is constantly recording the last few minutes of gameplay. That costs GPU encoder time and disk writes.' 'Turn off "Record what happened" unless you use it.' 'gaming-captures' 'Open capture settings'
+    if (-not $fixed.capture) {
+        & $add 'capture' 'Background recording' 'warn' 'Recording' 'Windows is constantly recording the last few minutes of gameplay. That costs GPU encoder time and disk writes.' 'Turn off "Record what happened" unless you use it.' 'gaming-captures' 'Open capture settings' 'capture'
     } elseif ($null -ne $dvr -and [int]$dvr -eq 0) {
         & $add 'capture' 'Background recording' 'good' 'Off' 'Game Bar recording is turned off.' '' '' ''
     } else {
@@ -348,21 +347,22 @@ function Get-RiftlinePcCheck {
     }
 
     # Power plan.
-    try {
-        $scheme = (& powercfg.exe /getactivescheme) -join ' '
-        $planName = if ($scheme -match '\(([^)]+)\)') { $Matches[1] } else { 'Unknown' }
-        if ($scheme -match 'a1841308-3541-4fab-bc81-f71556f20b4a') {
-            & $add 'power' 'Power plan' 'warn' $planName 'Power saver caps your CPU speed, which causes low FPS and stutters in Apex.' 'Switch the power mode to Best performance (or Balanced).' 'powersleep' 'Open power settings'
+    $scheme = Get-PcPowerScheme
+    if ($scheme) {
+        if ($scheme.guid -eq $script:PcPowerPlans.saver) {
+            & $add 'power' 'Power plan' 'warn' $scheme.name 'Power saver caps your CPU speed, which causes low FPS and stutters in Apex.' 'Switch to High performance (or Balanced).' 'powersleep' 'Open power settings' 'power'
+        } elseif ($scheme.guid -eq $script:PcPowerPlans.balanced -and $scheme.hasHigh) {
+            & $add 'power' 'Power plan' 'info' $scheme.name 'Balanced is fine for most PCs. High performance keeps the CPU at full speed all the time, which can smooth out stutters on desktops; on a laptop it uses more battery.' 'Switch to High performance.' 'powersleep' 'Open power settings' 'power'
         } else {
-            & $add 'power' 'Power plan' 'good' $planName 'Your power plan lets the CPU run at full speed.' '' '' ''
+            & $add 'power' 'Power plan' 'good' $scheme.name 'Your power plan lets the CPU run at full speed.' '' '' ''
         }
-    } catch { }
+    }
 
     # Mouse acceleration ("Enhance pointer precision").
     $mouseSpeed = Get-RegistryValueOrNull -Path 'HKCU:\Control Panel\Mouse' -Name 'MouseSpeed'
     if ($null -ne $mouseSpeed) {
-        if ([string]$mouseSpeed -ne '0') {
-            & $add 'mouse' 'Mouse acceleration' 'warn' 'On' 'Enhance pointer precision makes the cursor move further when you move the mouse faster. With raw input on, Apex ignores it, but your desktop and in-game aim will feel different.' 'Turn on Raw mouse input in Launch, or untick Enhance pointer precision in additional mouse settings.' 'mousetouchpad' 'Open mouse settings'
+        if (-not $fixed.mouse) {
+            & $add 'mouse' 'Mouse acceleration' 'warn' 'On' 'Enhance pointer precision makes the cursor move further when you move the mouse faster. With raw input on, Apex ignores it, but your desktop and in-game aim will feel different.' 'Turn off Enhance pointer precision, or turn on Raw mouse input in Launch.' 'mousetouchpad' 'Open mouse settings' 'mouse'
         } else {
             & $add 'mouse' 'Mouse acceleration' 'good' 'Off' 'Mouse movement is one-to-one, so aim is consistent.' '' '' ''
         }
@@ -411,7 +411,44 @@ function Get-RiftlinePcCheck {
         }
     }
 
-    return [pscustomobject]@{ ok = $true; checks = $checks.ToArray() }
+    # Windows 11: optimizations for windowed games (flip model for borderless and windowed games).
+    if ([Environment]::OSVersion.Version.Build -ge 22000) {
+        if ($fixed.windowed) {
+            & $add 'windowed' 'Optimizations for windowed games' 'good' 'On' 'Borderless and windowed games use the faster, lower-latency way of showing frames.' '' '' ''
+        } else {
+            & $add 'windowed' 'Optimizations for windowed games' 'warn' 'Off' 'Windows 11 can show borderless and windowed games the same fast way as fullscreen, which lowers input lag and makes Alt+Tab instant.' 'Turn on Optimizations for windowed games.' 'display-advancedgraphics' 'Open graphics settings' 'windowed'
+        }
+    }
+
+    # Two graphics chips (most gaming laptops): make sure Apex uses the fast one.
+    $allVideo = @(); try { $allVideo = @(Get-CimInstance Win32_VideoController -ErrorAction Stop) } catch { }
+    # Laptops often report no resolution for the fast chip, so this looks at every adapter.
+    $adapters = @($allVideo | Where-Object { $_.Name -notmatch '(?i)remote|basic display|virtual|parsec|meta' })
+    if ($adapters.Count -gt 1 -and (Get-ApexExePath)) {
+        if ($fixed.gpupref) {
+            & $add 'gpupref' 'Graphics card for Apex' 'good' 'High performance' 'Windows always runs Apex on your fastest graphics card.' '' '' ''
+        } else {
+            & $add 'gpupref' 'Graphics card for Apex' 'warn' 'Let Windows decide' "This PC has $($adapters.Count) graphics chips. Windows sometimes runs games on the slower built-in one, which can cut FPS in half." 'Set Apex to High performance.' 'display-advancedgraphics' 'Open graphics settings' 'gpupref'
+        }
+    }
+
+    # What else is using memory right now (read-only).
+    try {
+        $skip = '(?i)^(System|Idle|Registry|Memory Compression|svchost|csrss|smss|wininit|winlogon|services|lsass|dwm|explorer|fontdrvhost|r5apex.*|Riftline|powershell|msedgewebview2|conhost|SearchHost|StartMenuExperienceHost|ShellExperienceHost|RuntimeBroker|TextInputHost|ctfmon|sihost|taskhostw|MsMpEng|NisSrv|audiodg|spoolsv|WmiPrvSE|dllhost|SecurityHealthService|steam|steamwebhelper|steamservice)$'
+        $heavy = @(Get-Process -ErrorAction Stop | Where-Object { $_.ProcessName -notmatch $skip } | Group-Object ProcessName | ForEach-Object {
+            [pscustomobject]@{ name = $_.Name; mb = [math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum) / 1MB) }
+        } | Sort-Object mb -Descending | Select-Object -First 4)
+        $big = @($heavy | Where-Object { $_.mb -ge 400 })
+        if ($big.Count) {
+            $list = ($big | ForEach-Object { "$($_.name) ($([math]::Round($_.mb / 1024, 1)) GB)" }) -join ', '
+            & $add 'apps' 'Apps using memory now' 'info' "$($big.Count) large" "Using the most memory right now: $list. Closing browsers and launchers you are not using before a match frees memory and CPU time for Apex." '' '' '' ''
+        } else {
+            & $add 'apps' 'Apps using memory now' 'good' 'Light' 'No other app is using much memory right now.' '' '' ''
+        }
+    } catch { }
+
+    $canUndo = Test-Path -LiteralPath (Get-PcFixStorePath)
+    return [pscustomobject]@{ ok = $true; checks = $checks.ToArray(); canUndo = $canUndo }
 }
 
 function Open-RiftlineWindowsSetting {
@@ -425,6 +462,7 @@ function Open-RiftlineWindowsSetting {
 # Overwatch 2 and the Games page live in their own file.
 . (Join-Path $PSScriptRoot 'games\Overwatch.ps1')
 . (Join-Path $PSScriptRoot 'games\Unreal.ps1')
+. (Join-Path $PSScriptRoot 'games\PcFixes.ps1')
 
 function Get-CommonLowValues {
     return @{
@@ -1416,6 +1454,7 @@ function Invoke-SelfTest {
     Remove-CustomProfile -Name 'Second Test'
     Invoke-OverwatchSelfTest
     Invoke-UnrealSelfTest
+    Invoke-PcFixSelfTest
     Write-Host 'Self-test passed.' -ForegroundColor Green
 }
 
@@ -1593,7 +1632,7 @@ function Get-RiftlineState {
         apexRunning = (Test-ApexRunning)
         # The "Riftline Apex" shortcut starts Riftline with RIFTLINE_EDITION=apex: Apex only, no other games.
         edition = $(if ("$env:RIFTLINE_EDITION" -eq 'apex') { 'apex' } else { 'all' })
-        version = 39
+        version = 40
     }
 }
 
@@ -1699,6 +1738,24 @@ function Invoke-RiftlineAction {
         'restore-regular' { Restore-RegularApex; return (Add-RiftlineLiveState @{ message = 'The original Apex baseline was restored.' }) }
         'clear-cache' { Clear-ApexPsoCache; return [pscustomobject]@{ ok = $true; message = 'The PSO shader cache was cleared.' } }
         'pc-check' { return (Get-RiftlinePcCheck) }
+        'pc-fix' {
+            $ids = @($Body.ids | ForEach-Object { [string]$_ } | Where-Object { $_ })
+            if (-not $ids.Count) { throw 'Choose a fix first.' }
+            $done = New-Object System.Collections.Generic.List[string]
+            $failed = New-Object System.Collections.Generic.List[string]
+            foreach ($id in $ids) { try { $done.Add((Set-RiftlinePcFix -Id $id)) } catch { $failed.Add($_.Exception.Message) } }
+            $check = Get-RiftlinePcCheck
+            $check | Add-Member -NotePropertyName message -NotePropertyValue (($done + $failed) -join ' ') -Force
+            $check | Add-Member -NotePropertyName fixedCount -NotePropertyValue $done.Count -Force
+            $check | Add-Member -NotePropertyName failedCount -NotePropertyValue $failed.Count -Force
+            return $check
+        }
+        'pc-undo' {
+            $message = Undo-RiftlinePcFixes
+            $check = Get-RiftlinePcCheck
+            $check | Add-Member -NotePropertyName message -NotePropertyValue $message -Force
+            return $check
+        }
         'ow-state' { return (Get-OverwatchState) }
         'ow-apply' { $result = Set-OverwatchSettings -Values $Body.values; return (Add-Member -InputObject $result -NotePropertyName state -NotePropertyValue (Get-OverwatchState) -PassThru) }
         'ow-restore' { $result = Restore-OverwatchBackup -Which ([string]$Body.which); return (Add-Member -InputObject $result -NotePropertyName state -NotePropertyValue (Get-OverwatchState) -PassThru) }

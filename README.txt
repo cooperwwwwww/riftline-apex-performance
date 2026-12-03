@@ -1,4 +1,4 @@
-RIFTLINE - APEX PERFORMANCE SUITE 39.0
+RIFTLINE - APEX PERFORMANCE SUITE 40.0
 ======================================
 
 WHAT THIS IS
@@ -19,6 +19,20 @@ QUICK START - ONLY THREE STEPS
 
 That is all most people need. Display, Visuals, Advanced, Launch, and Safety are
 optional. If an action fails, Riftline shows the exact error in the app.
+
+WHAT CHANGED IN 40.0
+--------------------
+- PC Check can now fix things for you. Safe problems get a Fix it button, and
+  Fix all handles every one at once. Fixes it can make:
+    Game Mode on, background recording off, mouse acceleration off,
+    Optimizations for windowed games on (Windows 11), Apex set to the fast
+    graphics card (PCs with two graphics chips), and the power plan.
+  Each fix changes only your own Windows settings or the power plan, needs no
+  admin rights, and saves the old value first (pc-fixes.json). Undo PC fixes
+  puts every value back exactly as it was.
+- New checks: Optimizations for windowed games, which graphics card Apex uses
+  on two-chip PCs, a Balanced power plan when High performance is available,
+  and which apps are using the most memory right now.
 
 WHAT CHANGED IN 39.0
 --------------------
