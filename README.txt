@@ -1,4 +1,4 @@
-RIFTLINE - APEX PERFORMANCE SUITE 40.0
+RIFTLINE - APEX PERFORMANCE SUITE 41.0
 ======================================
 
 WHAT THIS IS
@@ -19,6 +19,18 @@ QUICK START - ONLY THREE STEPS
 
 That is all most people need. Display, Visuals, Advanced, Launch, and Safety are
 optional. If an action fails, Riftline shows the exact error in the app.
+
+WHAT CHANGED IN 41.0
+--------------------
+- Fixed Apex detection. Riftline now notices by itself, within a few seconds,
+  when Apex starts, closes or saves its settings. Before, an open window often
+  kept showing its old status.
+- Finds Apex in more places: moved Saved Games folders, other drives, extra
+  Steam libraries, and the EA app version (Launch opens the EA app).
+- The status at the bottom left says what is missing. Click it to see what
+  Riftline checked and copy a report. Your Windows user name is left out.
+- New Apex installs: open Apex once, reach the lobby and close it. Apex only
+  creates its settings files then, and Riftline connects by itself.
 
 WHAT CHANGED IN 40.0
 --------------------

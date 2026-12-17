@@ -409,3 +409,8 @@ body.has-change-bar .toast-stack { bottom: 84px; }
 .pc-buttons:empty { display: none; }
 .pc-check-actions .button[hidden] { display: none; }
 .pc-check-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+/* Build 41: the Apex status is a button that explains what was found */
+button.connection { width: 100%; padding: 6px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+button.connection:hover span, button.connection:focus-visible span { color: #fff; text-decoration: underline; }
+.modal-detail { max-height: 240px; margin: 12px 0 0; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: #0a0e14; color: #b3bdc9; font: 11px/1.6 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }

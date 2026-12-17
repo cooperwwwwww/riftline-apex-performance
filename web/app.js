@@ -161,7 +161,7 @@ async function withBusy(label, task) {
 
 /* ---------- Feedback ---------- */
 // An optional action ({ label, run }) adds a button, such as Undo, and keeps the message up longer.
-function showToast(title, message = '', type = 'success', action = null) {
+function showToast(title, message = '', type = 'success', action = null, duration = 0) {
   const toast = document.createElement('div');
   toast.className = `toast ${type}${action ? ' has-action' : ''}`;
   toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
@@ -173,7 +173,7 @@ function showToast(title, message = '', type = 'success', action = null) {
     toast.append(button);
   }
   $('#toastStack').append(toast);
-  setTimeout(() => toast.remove(), action ? 12000 : type === 'error' ? 6500 : 4200);
+  setTimeout(() => toast.remove(), duration ? duration : action ? 12000 : type === 'error' ? 6500 : 4200);
 }
 // Undo goes through the same confirmed restore as Safety → Restore newest backup.
 const undoAction = { label: 'Undo', run: () => $('[data-action="restore-latest"]')?.click() };
@@ -183,7 +183,7 @@ function escapeHtml(value) {
 }
 
 /* In-app dialog that replaces window.confirm. Resolves 'confirm', 'alt', or null. */
-function askUser({ title, body = '', confirm = 'Continue', alt = '', cancel = 'Cancel', tone = 'primary' }) {
+function askUser({ title, body = '', confirm = 'Continue', alt = '', cancel = 'Cancel', tone = 'primary', detail = '' }) {
   return new Promise(resolve => {
     const root = $('#modalRoot');
     const previousFocus = document.activeElement;
@@ -191,6 +191,7 @@ function askUser({ title, body = '', confirm = 'Continue', alt = '', cancel = 'C
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <h2 id="modalTitle">${escapeHtml(title)}</h2>
         ${body ? `<p>${escapeHtml(body)}</p>` : ''}
+        ${detail ? `<pre class="modal-detail">${escapeHtml(detail)}</pre>` : ''}
         <div class="modal-actions">
           <button class="button button-dark" data-modal-cancel>${escapeHtml(cancel)}</button>
           ${alt ? `<button class="button button-dark" data-modal-alt>${escapeHtml(alt)}</button>` : ''}
@@ -480,7 +481,14 @@ function setConnection(state) {
   const connection = $('.connection');
   connection.classList.toggle('offline', !state.configExists);
   connection.classList.toggle('warning', Boolean(state.configExists && state.apexRunning));
-  $('#connectionText').textContent = !state.configExists ? 'Apex config not found' : state.apexRunning ? 'Apex is running — close it to apply' : 'Apex config connected';
+  const missing = state.installKind ? 'Start Apex once, then close it' : 'Apex not found';
+  $('#connectionText').textContent = state.apexRunning ? (state.configExists ? 'Apex is running — close it to apply' : 'Apex is running — first start') : state.configExists ? 'Apex connected' : missing;
+  connection.title = state.configExists ? `Using ${state.configPath || appState?.configPath || 'your Apex settings'}`
+    : state.installKind ? `Apex is installed, but it has not saved its settings yet. Open it, reach the lobby, then close it.\nLooked for: ${state.configPath || ''}`
+    : `No Apex install was found through Steam or the EA app.\nLooked for settings in: ${state.configPath || ''}`;
+  const pathNode = $('#configPath');
+  if (pathNode && state.configPath) pathNode.textContent = state.configPath;
+  $('#configStatus').textContent = state.configExists ? 'Connected' : 'Start Apex once to create this file';
 }
 
 function refreshCustomProfiles(profiles = []) {
@@ -875,8 +883,8 @@ async function launchApex() {
   } else if (!validateBeforeWrite()) return;
   await withBusy('Starting Apex through Steam…', async () => {
     try {
-      await api('/api/launch', { launchOptions });
-      showToast('Launch request sent', 'Apex is starting through Steam.');
+      const result = await api('/api/launch', { launchOptions });
+      showToast('Launch request sent', result.message || 'Apex is starting through Steam.', 'success', null, result.message ? 15000 : 0);
     } catch (error) { showToast('Could not launch Apex', error.message, 'error'); }
   });
 }
@@ -953,7 +961,20 @@ function chooseSearchResult(index) {
 }
 
 /* ---------- Events ---------- */
+// Clicking the status shows what Riftline looked for, with a report to send to whoever is helping.
+async function showDetection() {
+  try {
+    const result = await api('/api/detect-report', {});
+    refreshFromGame(true);
+    const choice = await askUser({ title: 'Apex detection', body: `${result.advice} If it still does not connect, copy the report and send it to whoever is helping you.`, confirm: 'Copy report', detail: result.report });
+    if (choice !== 'confirm') return;
+    const ok = await copyText(result.report);
+    showToast(ok ? 'Report copied' : 'Could not copy', ok ? 'Paste it into a message. Your Windows user name is left out.' : 'Try again.', ok ? 'success' : 'error');
+  } catch (error) { showToast('Could not check for Apex', error.message, 'error'); }
+}
+
 function bindEvents() {
+  $('.connection').addEventListener('click', showDetection);
   $$('[data-page]').forEach(button => button.addEventListener('click', () => openPage(button.dataset.page)));
   $$('[data-segment]').forEach(group => $$('button', group).forEach(button => button.addEventListener('click', () => {
     if (button.disabled) return;
@@ -1193,8 +1214,8 @@ function hydrate(state) {
   $('#recommendedName').textContent = state.hardware.label;
   $('#configPath').textContent = state.configPath;
   $('#configStatus').textContent = state.configExists ? 'Connected' : 'Start Apex once to create this file';
-  $('#steamPath').textContent = state.steamPath || 'Steam installation not detected';
-  $('#steamStatus').textContent = state.steamPath ? 'Official launcher ready' : 'Use your normal EA / Steam launch route';
+  $('#steamPath').textContent = state.installKind === 'ea' ? 'Apex is installed through the EA app' : state.steamPath || 'Steam installation not detected';
+  $('#steamStatus').textContent = state.installKind === 'ea' ? 'Launch opens the EA app' : state.installKind === 'steam' ? 'Official launcher ready' : 'Apex was not found in Steam or the EA app';
   const voiceLanguages = state.installedVoiceLanguages || [];
   const languageStatus = $('#languageStatus');
   if (languageStatus) languageStatus.textContent = `Steam language: ${state.steamLanguage || 'unknown'} · Installed voice: ${voiceLanguages.length ? voiceLanguages.join(', ') : 'none detected'}`;
@@ -1244,21 +1265,43 @@ async function start() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshFromGame(); });
 }
 
-let lastGameRefresh = 0;
-async function refreshFromGame() {
-  if (busy || Date.now() - lastGameRefresh < 4000) return;
-  lastGameRefresh = Date.now();
-  try {
-    if (!appState) { hydrate(await api('/api/state')); return; }
-    const live = await api('/api/live');
-    if (busy) return;
-    if (pendingChanges().length) setConnection(live);
-    else applyLiveState(live);
-    appState = { ...appState, apexRunning: live.apexRunning, configExists: live.configExists };
-  } catch (error) {
-    $('.connection').classList.add('offline');
-    $('#connectionText').textContent = 'Engine connection failed';
+// Follows Apex starting, closing and saving on its own. Waiting for the window to get focus was not
+// enough: clicking the app's title bar or switching to it never focuses the page inside it.
+async function watchGame() {
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let known = '';
+  for (;;) {
+    try {
+      // The app waits inside the engine; the browser fallback has one engine for everything, so it asks briefly.
+      const result = await api('/api/watch-game', { known, seconds: hasNativeBridge ? 80 : 0 });
+      if (result.changed) {
+        while (busy) await pause(1500);
+        // The first answer only records how things are now; start-up already read the rest.
+        if ((known || !appState) && !(await refreshFromGame(true))) { await pause(5000); continue; }
+        known = result.signature;
+      }
+      if (!hasNativeBridge) await pause(8000);
+    } catch { await pause(20000); }
   }
 }
 
-start();
+let lastGameRefresh = 0;
+async function refreshFromGame(force = false) {
+  if (busy || (force !== true && Date.now() - lastGameRefresh < 4000)) return false;
+  lastGameRefresh = Date.now();
+  try {
+    if (!appState) { hydrate(await api('/api/state')); return true; }
+    const live = await api('/api/live');
+    if (busy) return false;
+    if (pendingChanges().length) setConnection(live);
+    else applyLiveState(live);
+    appState = { ...appState, apexRunning: live.apexRunning, configExists: live.configExists };
+    return true;
+  } catch (error) {
+    $('.connection').classList.add('offline');
+    $('#connectionText').textContent = 'Engine connection failed';
+    return false;
+  }
+}
+
+start().then(watchGame);

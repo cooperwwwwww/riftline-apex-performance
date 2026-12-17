@@ -10,11 +10,43 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$script:RiftlineApexRoot = $null
 function Get-ApexRoot {
     if ($ConfigPathOverride) {
         return (Split-Path -Parent (Split-Path -Parent $ConfigPathOverride))
     }
-    return (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Saved Games\Respawn\Apex')
+    if ($script:RiftlineApexRoot) { return $script:RiftlineApexRoot }
+    $candidates = @(Get-SavedGamesFolders | ForEach-Object { Join-Path $_ 'Respawn\Apex' })
+    $best = $null; $bestTime = [datetime]::MinValue
+    foreach ($candidate in $candidates) {
+        $config = Join-Path $candidate 'local\videoconfig.txt'
+        if (-not (Test-Path -LiteralPath $config)) { continue }
+        $time = (Get-Item -LiteralPath $config -Force).LastWriteTimeUtc
+        if ($time -gt $bestTime) { $best = $candidate; $bestTime = $time }
+    }
+    # Only a hit is kept: Apex may create the folder while Riftline is open.
+    if ($best) { $script:RiftlineApexRoot = $best; return $best }
+    return $candidates[0]
+}
+
+function Get-FixedDriveRoots {
+    try { return @([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady } | ForEach-Object { $_.RootDirectory.FullName }) } catch { return @() }
+}
+
+# Windows lets people move Saved Games to another drive, and OneDrive can hold a copy.
+function Get-SavedGamesFolders {
+    $folders = [System.Collections.Generic.List[string]]::new()
+    try {
+        $moved = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name '{4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}' -ErrorAction Stop).'{4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}'
+        if ($moved) { $folders.Add([Environment]::ExpandEnvironmentVariables([string]$moved)) }
+    } catch { }
+    $folders.Add((Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Saved Games'))
+    if ($env:OneDrive) { $folders.Add((Join-Path $env:OneDrive 'Saved Games')) }
+    foreach ($drive in (Get-FixedDriveRoots)) {
+        $folders.Add((Join-Path $drive 'Saved Games'))
+        $folders.Add((Join-Path $drive "Users\$([Environment]::UserName)\Saved Games"))
+    }
+    return @($folders | Select-Object -Unique)
 }
 
 function Get-VideoConfigPath {
@@ -952,19 +984,30 @@ function Get-SteamRoot {
 function Get-SteamLibraryFolders {
     $root = Get-SteamRoot
     $libraries = [System.Collections.Generic.List[string]]::new()
-    if (-not $root) { return @() }
-    $libraries.Add($root)
-    $vdf = Join-Path (Join-Path $root 'steamapps') 'libraryfolders.vdf'
-    if (Test-Path -LiteralPath $vdf) {
+    $vdf = ''
+    if ($root) {
+        $libraries.Add($root)
+        $vdf = Join-Path (Join-Path $root 'steamapps') 'libraryfolders.vdf'
+    }
+    if ($vdf -and (Test-Path -LiteralPath $vdf)) {
         try {
             $text = [System.IO.File]::ReadAllText($vdf)
             # Current format: "path" "D:\\SteamLibrary". Legacy format: "1" "D:\\SteamLibrary".
             $found = @([regex]::Matches($text, '"path"\s+"([^"]+)"')) + @([regex]::Matches($text, '(?m)^\s*"\d+"\s+"([^"]+)"\s*$'))
             foreach ($match in $found) {
                 $library = $match.Groups[1].Value -replace '\\\\', '\'
-                if ($library -and -not ($libraries -icontains $library)) { $libraries.Add($library) }
+                if ($library -match '^([A-Za-z]:|\\\\)' -and -not ($libraries -icontains $library)) { $libraries.Add($library) }
             }
         } catch { }
+    }
+    # Libraries Steam's own list does not mention, in the folder names Steam suggests.
+    if (-not $ConfigPathOverride) {
+        foreach ($drive in (Get-FixedDriveRoots)) {
+            foreach ($name in 'SteamLibrary', 'Steam', 'Games\Steam', 'Games\SteamLibrary') {
+                $library = Join-Path $drive $name
+                if ((Test-Path -LiteralPath (Join-Path $library 'steamapps')) -and -not ($libraries -icontains $library)) { $libraries.Add($library) }
+            }
+        }
     }
     return $libraries.ToArray()
 }
@@ -1006,9 +1049,101 @@ function Get-SteamExecutable {
     return $null
 }
 
+# The EA app version of Apex writes its folder here (Steam installs are found through Steam instead).
+function Get-EaApexFolder {
+    $keys = if ($env:RIFTLINE_EA_KEY) { @($env:RIFTLINE_EA_KEY) } elseif ($ConfigPathOverride) { @() } else { @('HKLM:\SOFTWARE\Respawn\Apex', 'HKLM:\SOFTWARE\WOW6432Node\Respawn\Apex') }
+    foreach ($key in $keys) {
+        $folder = [string](Get-RegistryValueOrNull -Path $key -Name 'Install Dir')
+        if (-not $folder) { continue }
+        foreach ($exe in 'r5apex_dx12.exe', 'r5apex.exe') { if (Test-Path -LiteralPath (Join-Path $folder $exe)) { return $folder.TrimEnd('\') } }
+    }
+    return $null
+}
+
+function Get-EaAppPath {
+    foreach ($key in 'HKLM:\SOFTWARE\Electronic Arts\EA Desktop', 'HKLM:\SOFTWARE\WOW6432Node\Electronic Arts\EA Desktop') {
+        foreach ($name in 'LauncherAppPath', 'DesktopAppPath', 'ClientPath') {
+            $path = [string](Get-RegistryValueOrNull -Path $key -Name $name)
+            if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) { return $path }
+        }
+    }
+    $known = Join-Path $env:ProgramFiles 'Electronic Arts\EA Desktop\EA Desktop\EALauncher.exe'
+    if (Test-Path -LiteralPath $known) { return $known }
+    return $null
+}
+
+# 'steam', 'ea' or '' when no Apex install was found.
+function Get-ApexInstallKind {
+    if (Get-SteamManifestPath) { return 'steam' }
+    if (Get-EaApexFolder) { return 'ea' }
+    return ''
+}
+
+# Waits until Apex starts, closes or saves its settings, so the window can follow along without
+# starting a new PowerShell every few seconds. Returns at once when the given signature is old.
+function Get-ApexSignature {
+    $script:RiftlineApexRoot = $null
+    $path = Get-VideoConfigPath
+    $stamp = if (Test-Path -LiteralPath $path) { (Get-Item -LiteralPath $path -Force).LastWriteTimeUtc.Ticks } else { 0 }
+    return "$([int](Test-ApexRunning))|$stamp"
+}
+
+function Wait-ApexChange {
+    param([AllowEmptyString()][string]$Known, [int]$Seconds = 0)
+    $deadline = (Get-Date).AddSeconds([Math]::Max(0, [Math]::Min(90, $Seconds)))
+    $parentId = 0
+    if ($Seconds -gt 0) {
+        try {
+            [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'
+            $parentId = [int](Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop).ParentProcessId
+        } catch { }
+    }
+    while ($true) {
+        $signature = Get-ApexSignature
+        if ($signature -ne $Known -or (Get-Date) -ge $deadline) { break }
+        # Riftline was closed: stop instead of lingering in the background.
+        if ($parentId -and -not (Get-Process -Id $parentId -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Seconds 3
+    }
+    return [pscustomobject]@{ ok = $true; signature = $signature; changed = ($signature -ne $Known) }
+}
+
+# Plain-text answer to "why is Apex not detected?". The Windows user name is left out.
+function Get-ApexDetectionReport {
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $mark = { param($Path) if (Test-Path -LiteralPath $Path) { 'found' } else { 'missing' } }
+    $lines.Add("Riftline detection report")
+    $lines.Add("Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion)")
+    $lines.Add("Riftline folder: $PSScriptRoot")
+    $steamRoot = Get-SteamRoot
+    $lines.Add("Steam: $(if ($steamRoot) { $steamRoot } else { 'not found' })")
+    foreach ($library in @(Get-SteamLibraryFolders)) {
+        $lines.Add("  Library $library - Apex: $(& $mark (Join-Path $library 'steamapps\appmanifest_1172470.acf'))")
+    }
+    $install = Get-ApexInstallFolder
+    $lines.Add("Apex install: $(if ($install) { "$install ($(Get-ApexInstallKind))" } else { 'not found' })")
+    $lines.Add("Apex running: $(Test-ApexRunning)")
+    $names = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(r5apex|EAAntiCheat)' } | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
+    if ($names.Count) { $lines.Add("  Processes: $($names -join ', ')") }
+    $lines.Add('Settings folders checked:')
+    foreach ($folder in @(Get-SavedGamesFolders)) {
+        $apex = Join-Path $folder 'Respawn\Apex'
+        $lines.Add("  $apex - folder $(& $mark $apex), videoconfig $(& $mark (Join-Path $apex 'local\videoconfig.txt')), profile $(& $mark (Join-Path $apex 'profile\profile.cfg'))")
+    }
+    $lines.Add("Using: $(Get-VideoConfigPath)")
+    $text = $lines -join "`n"
+    $user = [Environment]::UserName
+    if ($user.Length -ge 2) { $text = [regex]::Replace($text, '(?i)(?<=\\)' + [regex]::Escape($user) + '(?=\\)', '<you>') }
+    $exists = Test-Path -LiteralPath (Get-VideoConfigPath)
+    $advice = if ($exists) { 'Riftline found your Apex settings.' }
+        elseif ($install) { 'Apex is installed, but it has not saved any settings yet. Open Apex, get to the lobby, close it, and Riftline will connect by itself.' }
+        else { 'Riftline could not find Apex through Steam or the EA app. If it is still downloading, let it finish, open it once, then close it.' }
+    return [pscustomobject]@{ ok = $true; report = $text; advice = $advice }
+}
+
 function Get-ApexInstallFolder {
     $manifest = Get-SteamManifestPath
-    if (-not $manifest) { return $null }
+    if (-not $manifest) { return (Get-EaApexFolder) }
     try {
         $text = [System.IO.File]::ReadAllText($manifest)
         if ($text -match '"installdir"\s+"([^"]+)"') {
@@ -1275,7 +1410,15 @@ function Launch-Apex {
         Write-Host 'Apex launch request sent with the helper-managed commands.' -ForegroundColor Green
         return
     }
-    throw 'A Steam Apex installation was not detected. Start Apex from the EA app or your normal launcher.'
+    if (Get-EaApexFolder) {
+        # The EA app does not accept launch commands from other programs, so they are only saved here.
+        Save-LaunchOptions -LaunchOptions $LaunchOptions
+        $eaApp = Get-EaAppPath
+        if (-not $eaApp) { throw 'Apex is installed through the EA app, but the EA app itself was not found. Open it yourself and press Play.' }
+        Start-Process -FilePath $eaApp
+        return 'Your Apex is the EA app version, so the EA app is opening. Press Play there. To use your launch commands, copy them from the Launch page into the EA app: Apex Legends > Manage > View properties > Advanced launch options.'
+    }
+    throw 'Riftline could not find Apex through Steam or the EA app. Start Apex from your normal launcher.'
 }
 
 function Show-Inspection {
@@ -1455,6 +1598,28 @@ function Invoke-SelfTest {
     Invoke-OverwatchSelfTest
     Invoke-UnrealSelfTest
     Invoke-PcFixSelfTest
+    # EA app installs are found through their registry key, and only when the game is really there.
+    $eaFolder = Join-Path $env:TEMP 'riftline-ea-selftest'
+    $savedEaKey = $env:RIFTLINE_EA_KEY
+    $env:RIFTLINE_EA_KEY = 'HKCU:\Software\RiftlineSelfTestEa'
+    try {
+        [void](New-Item -ItemType Directory -Force -Path $eaFolder)
+        [void](New-Item -Path $env:RIFTLINE_EA_KEY -Force)
+        [void](New-ItemProperty -LiteralPath $env:RIFTLINE_EA_KEY -Name 'Install Dir' -Value "$eaFolder\" -PropertyType String -Force)
+        if (Get-EaApexFolder) { throw 'Self-test failed: an empty EA folder counted as Apex.' }
+        [System.IO.File]::WriteAllText((Join-Path $eaFolder 'r5apex_dx12.exe'), 'x')
+        if ((Get-EaApexFolder) -ne $eaFolder) { throw 'Self-test failed: the EA app version of Apex was not found.' }
+    } finally {
+        Remove-Item -LiteralPath $env:RIFTLINE_EA_KEY -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $eaFolder -Recurse -Force -ErrorAction SilentlyContinue
+        $env:RIFTLINE_EA_KEY = $savedEaKey
+    }
+    # The path lookup without the test override (read-only), so it is covered too.
+    $savedOverride = $ConfigPathOverride; $script:ConfigPathOverride = ''
+    try { if (-not (Get-ApexRoot) -or -not (Get-ApexRoot).EndsWith('Respawn\Apex')) { throw 'Self-test failed: the Apex settings folder was not worked out.' } } finally { $script:ConfigPathOverride = $savedOverride; $script:RiftlineApexRoot = $null }
+    $signature = Get-ApexSignature
+    if ((Wait-ApexChange -Known 'old' -Seconds 30).signature -ne $signature) { throw 'Self-test failed: an Apex change was not reported.' }
+    if ((Wait-ApexChange -Known $signature -Seconds 0).changed) { throw 'Self-test failed: an unchanged Apex was reported as changed.' }
     Write-Host 'Self-test passed.' -ForegroundColor Green
 }
 
@@ -1635,6 +1800,7 @@ function Get-RiftlineState {
         configExists = (Test-Path -LiteralPath $configPath)
         configLocked = (Get-ApexConfigLockState)
         steamPath = $(if ($steam) { $steam } else { '' })
+        installKind = (Get-ApexInstallKind)
         launchOptions = (Get-SavedLaunchOptions)
         reticleColor = $reticleColor
         customProfiles = @(Get-CustomProfiles)
@@ -1644,7 +1810,7 @@ function Get-RiftlineState {
         current = (Get-RiftlineCurrentSettings)
         apexRunning = (Test-ApexRunning)
         edition = (Get-RiftlineEdition)
-        version = 40
+        version = 41
     }
 }
 
@@ -1659,6 +1825,8 @@ function Get-RiftlineLiveState {
     }
     return [pscustomobject]@{
         ok = $true
+        configPath = (Get-VideoConfigPath)
+        installKind = (Get-ApexInstallKind)
         configExists = (Test-Path -LiteralPath (Get-VideoConfigPath))
         configLocked = (Get-ApexConfigLockState)
         launchOptions = (Get-SavedLaunchOptions)
@@ -1729,7 +1897,9 @@ function Invoke-RiftlineAction {
             Invoke-RiftlineApply -Body $Body
             return (Add-RiftlineLiveState @{ message = 'Graphics, latency, FOV, reticle, and launch settings were backed up and applied.' })
         }
-        'launch' { Launch-Apex -LaunchOptions ([string]$Body.launchOptions); return [pscustomobject]@{ ok = $true } }
+        'launch' { $note = [string](Launch-Apex -LaunchOptions ([string]$Body.launchOptions)); return [pscustomobject]@{ ok = $true; message = $note } }
+        'detect-report' { return (Get-ApexDetectionReport) }
+        'watch-game' { return (Wait-ApexChange -Known ([string]$Body.known) -Seconds ([int]$Body.seconds)) }
         'save-launch' { Save-LaunchOptions -LaunchOptions ([string]$Body.launchOptions); return [pscustomobject]@{ ok = $true; launchOptions = (Get-SavedLaunchOptions) } }
         'custom-save' {
             Save-CustomProfile -Profile (ConvertTo-RiftlineCustomProfile -Body $Body)
