@@ -18,7 +18,7 @@ Both versions are in the same folder and share the same settings, backups and pr
 
 ## Get it
 
-1. Click the green **Code** button above, then **Download ZIP**.
+1. Download the ZIP from the [latest release](https://github.com/cooperwwwwww/riftline-apex-performance/releases/latest).
 2. Extract the whole ZIP to a normal folder, such as your Desktop. Don't run it from inside the ZIP.
 3. Double-click **`CREATE-DESKTOP-SHORTCUT.cmd`**. It puts both shortcuts on your desktop: **Riftline** and **Riftline Apex**.
 4. Close Apex, open Riftline, pick a preset, check it under **Review**, then press **Apply changes**.
