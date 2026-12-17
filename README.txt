@@ -1,4 +1,4 @@
-RIFTLINE - APEX PERFORMANCE SUITE 41.0
+RIFTLINE - APEX PERFORMANCE SUITE 42.0
 ======================================
 
 WHAT THIS IS
@@ -19,6 +19,16 @@ QUICK START - ONLY THREE STEPS
 
 That is all most people need. Display, Visuals, Advanced, Launch, and Safety are
 optional. If an action fails, Riftline shows the exact error in the app.
+
+WHAT CHANGED IN 42.0
+--------------------
+- PC Check looks for overlays that can cost FPS: Steam, NVIDIA, RivaTuner / MSI
+  Afterburner, Overwolf, Medal, SteelSeries Moments, Razer Cortex and FPS
+  monitors. Each one says how to turn it off. Discord and AMD do not share their
+  setting, so Riftline asks you to check those yourself.
+- Cleaner look: lighter text weights that no longer smear, one description per
+  setting, dropdowns that line up, full-width Advanced and Safety pages, and
+  Apply changes only lights up when there is something to apply.
 
 WHAT CHANGED IN 41.0
 --------------------

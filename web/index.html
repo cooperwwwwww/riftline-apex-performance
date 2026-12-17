@@ -57,14 +57,14 @@
           <span class="load-label">Pixels drawn<b id="loadPixelsText">—</b></span><i class="load-bar"><i id="loadPixelsBar"></i></i>
         </div>
         <button type="button" class="connection" data-game="apex"><i></i><span id="connectionText">Connecting to Apex…</span></button>
-        <div class="build">RIFTLINE <span>BUILD 41</span></div>
+        <div class="build">RIFTLINE <span>BUILD 42</span></div>
       </div>
     </aside>
 
     <main class="workspace">
       <section class="page active" data-page-panel="overview" data-game="apex">
         <div class="page-heading">
-          <div><p class="eyebrow">Performance command center</p><h1>Ready for the drop.</h1><p>Choose a tuned starting point, review the exact changes, then launch through the official Steam route.</p></div>
+          <div><p class="eyebrow">Performance command center</p><h1>Overview</h1><p>Pick a starting point, check what changes, then launch Apex.</p></div>
           <div class="hardware-card"><span>Detected hardware</span><strong id="gpuName">Scanning GPU…</strong><small id="nativeResolution">Native display</small></div>
         </div>
         <div class="hero-grid">
@@ -74,20 +74,20 @@
           </article>
           <article class="brief-card"><span class="eyebrow">Current target</span><h3 id="currentTarget">2560 × 1440</h3><div class="meter" title="Pixel load compared with your native display"><i id="targetMeter" style="width:100%"></i></div><p id="targetSummary">Native output · low-latency profile · automatic backup</p><button class="text-button" data-page="display">Tune display settings <span>→</span></button></article>
         </div>
-        <div class="section-heading"><div><p class="eyebrow">Step 1 · Try a look</p><h2>Load a preset to review</h2></div><p>These only fill in the settings. Nothing changes in Apex until you press Apply changes.</p></div>
+        <div class="section-heading"><div><p class="eyebrow">Try a look</p><h2>Load a preset to review</h2></div><p>These only fill in the settings. Nothing changes in Apex until you press Apply changes.</p></div>
         <div class="preset-capture-grid" aria-label="Real Apex preset comparisons">
           <button data-load="fps" style="--capture:url('../assets/previews/preset_competitive.webp')"><span>Competitive</span><strong>Clean visibility</strong><small>Real in-game capture</small></button>
           <button data-load="balanced" style="--capture:url('../assets/previews/preset_balanced.webp')"><span>Balanced</span><strong>Detail + frames</strong><small>Real in-game capture</small></button>
           <button data-load="quality" style="--capture:url('../assets/previews/preset_ultra.webp')"><span>Ultra</span><strong>Full atmosphere</strong><small>Real in-game capture</small></button>
         </div>
-        <div class="section-heading"><div><p class="eyebrow">Or · One click</p><h2>Apply a full profile now</h2></div><p>These save straight to Apex, backed up first. Some change your resolution; each card says so.</p></div>
+        <div class="section-heading"><div><p class="eyebrow">One click</p><h2>Apply a full profile now</h2></div><p>These save straight to Apex, backed up first. Some change your resolution; each card says so.</p></div>
         <div class="profile-grid">
-          <button class="profile-card competitive" data-profile="Competitive"><span>Competitive native</span><strong>Maximum clarity.<br>Minimum noise.</strong><small>Native resolution · uncapped FPS</small><em>Apply profile</em></button>
-          <button class="profile-card smooth" data-profile="Performance1080"><span>Smooth 1080p</span><strong>Stable frames.<br>Sharp image.</strong><small>1920 × 1080 · 144 FPS</small><em>Apply profile</em></button>
-          <button class="profile-card raw" data-profile="LowEnd720"><span>Raw max FPS</span><strong>Less detail.<br>More headroom.</strong><small>1280 × 720 · uncapped FPS</small><em>Apply profile</em></button>
-          <button class="profile-card turbo" data-profile="TurboCurrent"><span>Turbo current</span><strong>Keep resolution.<br>Drop the extras.</strong><small>Current output · adaptive 3D</small><em>Apply profile</em></button>
-          <button class="profile-card emergency" data-profile="UltraLow"><span>Emergency 540p</span><strong>For very<br>weak hardware.</strong><small>960 × 540 · 45 FPS</small><em>Apply profile</em></button>
-          <button class="profile-card potato" data-profile="Potato360"><span>Potato 360p</span><strong>The absolute<br>minimum.</strong><small>640 × 360 · 30 FPS</small><em>Apply profile</em></button>
+          <button class="profile-card competitive" data-profile="Competitive"><span>Competitive native</span><strong>Maximum clarity. Minimum noise.</strong><small>Native resolution · uncapped FPS</small><em>Apply profile</em></button>
+          <button class="profile-card smooth" data-profile="Performance1080"><span>Smooth 1080p</span><strong>Stable frames. Sharp image.</strong><small>1920 × 1080 · 144 FPS</small><em>Apply profile</em></button>
+          <button class="profile-card raw" data-profile="LowEnd720"><span>Raw max FPS</span><strong>Less detail. More headroom.</strong><small>1280 × 720 · uncapped FPS</small><em>Apply profile</em></button>
+          <button class="profile-card turbo" data-profile="TurboCurrent"><span>Turbo current</span><strong>Keep resolution. Drop the extras.</strong><small>Current output · adaptive 3D</small><em>Apply profile</em></button>
+          <button class="profile-card emergency" data-profile="UltraLow"><span>Emergency 540p</span><strong>For very weak hardware.</strong><small>960 × 540 · 45 FPS</small><em>Apply profile</em></button>
+          <button class="profile-card potato" data-profile="Potato360"><span>Potato 360p</span><strong>The absolute minimum.</strong><small>640 × 360 · 30 FPS</small><em>Apply profile</em></button>
         </div>
         <article class="profile-manager">
           <div><p class="eyebrow">Named profiles</p><h3>Save your complete setup</h3><span>Graphics, display, advanced values, and launch commands stay together.</span><b class="active-profile-badge" id="activeProfileBadge">NO ACTIVE PROFILE</b></div>
@@ -250,7 +250,7 @@
             <article class="setting-card command-card" data-command-search="raw expert custom commands" data-tooltip="Expert escape hatch. Riftline blocks line breaks and null characters, but unsupported commands can still be ignored or cause startup problems."><div class="setting-title stack"><div><code>EXPERT</code><h3>Additional commands</h3><p>Optional commands you already trust</p></div><textarea id="extraCommands" rows="3" placeholder="Leave blank for the validated command set"></textarea></div></article>
             <div class="command-filter-empty" id="commandFilterEmpty" hidden>No launch command matches that filter.</div>
           </div>
-          <aside class="command-panel"><div class="command-panel-heading"><span class="eyebrow">Generated command</span><small id="commandLength">0 / 1024</small></div><pre id="commandPreview">-novid</pre><p class="command-warning" id="commandWarning" hidden></p><div class="command-import"><label for="commandImport">Paste a launch line</label><div><input id="commandImport" placeholder="+cl_motionblur 0 -novid -high" autocomplete="off" spellcheck="false"><button data-import-command>Import</button></div><small>Known commands switch on their cards; anything else goes to Additional commands.</small></div><div class="command-actions"><button data-copy-command>Copy</button><button data-save-command>Save default</button></div><div class="launch-ready"><span>Ready to launch</span><strong>Steam App 1172470</strong><p>Riftline still uses Steam for ownership and the official anti-cheat startup.</p><button class="button button-primary" data-launch>Save and launch Apex</button></div></aside>
+          <aside class="command-panel"><div class="command-panel-heading"><span class="eyebrow">Generated command</span><small id="commandLength">0 / 1024</small></div><pre id="commandPreview">-novid</pre><p class="command-warning" id="commandWarning" hidden></p><div class="command-import"><label for="commandImport">Paste a launch line</label><div><input id="commandImport" placeholder="+cl_motionblur 0 -novid -high" autocomplete="off" spellcheck="false"><button data-import-command>Import</button></div><small>Known commands switch on their cards; anything else goes to Additional commands.</small></div><div class="command-actions"><button data-copy-command>Copy</button><button data-save-command>Save default</button></div><div class="launch-ready"><span>Ready to launch</span><strong>Apex Legends</strong><p>Riftline still uses Steam for ownership and the official anti-cheat startup.</p><button class="button button-primary" data-launch>Save and launch Apex</button></div></aside>
         </div>
       </section>
 

@@ -464,6 +464,17 @@ function Get-RiftlinePcCheck {
         }
     }
 
+    # Overlays drawing on top of the game (games\PcFixes.ps1).
+    try {
+        $overlays = @(Get-RiftlineOverlays)
+        foreach ($overlay in $overlays) {
+            $status = if ($overlay.state -eq 'on') { 'warn' } else { 'info' }
+            $value = if ($overlay.state -eq 'unknown') { 'Check it' } else { 'On' }
+            & $add "overlay-$($overlay.id)" $overlay.name $status $value $overlay.detail $overlay.fix $overlay.open $(if ($overlay.open) { 'Open Steam settings' } else { '' })
+        }
+        if (-not $overlays.Count) { & $add 'overlays' 'In-game overlays' 'good' 'None found' 'No running app that Riftline knows of is drawing over your game.' '' '' '' }
+    } catch { }
+
     # What else is using memory right now (read-only).
     try {
         $skip = '(?i)^(System|Idle|Registry|Memory Compression|svchost|csrss|smss|wininit|winlogon|services|lsass|dwm|explorer|fontdrvhost|r5apex.*|Riftline|powershell|msedgewebview2|conhost|SearchHost|StartMenuExperienceHost|ShellExperienceHost|RuntimeBroker|TextInputHost|ctfmon|sihost|taskhostw|MsMpEng|NisSrv|audiodg|spoolsv|WmiPrvSE|dllhost|SecurityHealthService|steam|steamwebhelper|steamservice)$'
@@ -486,6 +497,7 @@ function Get-RiftlinePcCheck {
 function Open-RiftlineWindowsSetting {
     param([Parameter(Mandatory)][string]$Target)
     # Only these Settings pages can be opened, so the UI can never launch anything else.
+    if ($Target -eq 'steam-ingame') { Start-Process 'steam://settings/ingame'; return }
     $allowed = @('display-advanced', 'display-advancedgraphics', 'gaming-gamemode', 'gaming-captures', 'powersleep', 'mousetouchpad', 'storagesense')
     if ($allowed -notcontains $Target) { throw 'That Windows setting cannot be opened from Riftline.' }
     Start-Process "ms-settings:$Target"
@@ -1598,6 +1610,7 @@ function Invoke-SelfTest {
     Invoke-OverwatchSelfTest
     Invoke-UnrealSelfTest
     Invoke-PcFixSelfTest
+    Invoke-OverlaySelfTest
     # EA app installs are found through their registry key, and only when the game is really there.
     $eaFolder = Join-Path $env:TEMP 'riftline-ea-selftest'
     $savedEaKey = $env:RIFTLINE_EA_KEY
@@ -1810,7 +1823,7 @@ function Get-RiftlineState {
         current = (Get-RiftlineCurrentSettings)
         apexRunning = (Test-ApexRunning)
         edition = (Get-RiftlineEdition)
-        version = 41
+        version = 42
     }
 }
 

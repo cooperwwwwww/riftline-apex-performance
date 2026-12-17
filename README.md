@@ -43,6 +43,7 @@ You need Windows 10 or 11 and the Microsoft Edge WebView2 Runtime. Windows 11 al
   - refresh rate, graphics driver age and power plan
   - Game Mode, background recording and mouse acceleration
   - windowed-game optimizations and which graphics card Apex uses
+  - in-game overlays such as Steam, NVIDIA, RivaTuner, Overwolf and Medal
   - free disk space, SSD or hard drive, and memory
   
   The safe ones have a **Fix it** button, and **Undo PC fixes** puts every value back exactly as it was.

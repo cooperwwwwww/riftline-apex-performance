@@ -185,6 +185,70 @@ function Undo-RiftlinePcFixes {
     return 'Every Windows setting Riftline changed is back to how it was.'
 }
 
+# Overlays: programs that draw on top of a running game. Read-only. An overlay counts as on only when its
+# setting says so, or when the process that exists just for the overlay is running.
+function Test-SteamOverlayEnabled {
+    param([AllowEmptyString()][string]$ConfigText)
+    if ($ConfigText -match '"EnableGameOverlay"\s+"0"') { return $false }
+    # Turned off for Apex alone (Steam > Apex Legends > Properties).
+    if ($ConfigText -match '"1172470"\s*\{(?:[^{}]|\{[^{}]*\})*?"OverlayAppEnable"\s+"0"') { return $false }
+    return $true
+}
+
+function Get-SteamUserConfigPath {
+    $root = Get-SteamRoot
+    if (-not $root) { return $null }
+    try {
+        $active = [int64](Get-RegistryValueOrNull -Path 'HKCU:\Software\Valve\Steam\ActiveProcess' -Name 'ActiveUser')
+        $path = Join-Path $root "userdata\$active\config\localconfig.vdf"
+        if ($active -gt 0 -and (Test-Path -LiteralPath $path)) { return $path }
+    } catch { }
+    $newest = Get-ChildItem -Path (Join-Path $root 'userdata\*\config\localconfig.vdf') -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($newest) { return $newest.FullName }
+    return $null
+}
+
+function Get-RiftlineOverlays {
+    param([string[]]$Running = $null)
+    if ($null -eq $Running) { $Running = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessName } | Select-Object -Unique) }
+    $found = New-Object System.Collections.Generic.List[object]
+    $add = { param($Id, $Name, $State, $Detail, $Fix, $Open = '') $found.Add([pscustomobject]@{ id = $Id; name = $Name; state = $State; detail = $Detail; fix = $Fix; open = $Open }) }
+    $has = { param([string[]]$Names) foreach ($name in $Names) { if ($Running -contains $name) { return $true } } return $false }
+
+    if (& $has @('RTSS')) { & $add 'rtss' 'RivaTuner / MSI Afterburner overlay' 'on' 'RivaTuner is running and hooks into every game to draw its numbers. The cost is usually small, but it can cause stutters or clash with other overlays.' 'Close RivaTuner Statistics Server from the tray when you do not need the numbers. If you use it for an FPS cap, use the Gameplay FPS cap on the Launch page instead.' }
+    if (& $has @('NVIDIA Overlay', 'NVIDIA Share')) { & $add 'nvidia' 'NVIDIA overlay' 'on' 'The NVIDIA overlay is running. With Instant Replay on it also records all the time, which costs some FPS.' 'NVIDIA App > Settings > Features: turn off NVIDIA Overlay. To keep clips, leave it on and turn off only what you do not use.' }
+    if (& $has @('Overwolf')) { & $add 'overwolf' 'Overwolf overlay' 'on' 'Overwolf is running. Its game apps draw over Apex, and it is one of the heavier overlays on CPU and memory.' 'Quit Overwolf from the tray before playing, or turn off its apps for Apex in Overwolf > Settings.' }
+    if (& $has @('Medal', 'MedalEncoder')) { & $add 'medal' 'Medal' 'on' 'Medal is running. It records gameplay in the background and can show an overlay.' 'If you do not need clips, quit Medal from the tray. Otherwise turn off its in-game overlay in Medal > Settings.' }
+    if (& $has @('SteelSeriesCaptureSvc')) { & $add 'steelseries' 'SteelSeries Moments' 'on' 'SteelSeries Moments is capturing gameplay in the background.' 'If you do not need clips, turn off Moments in SteelSeries GG.' }
+    if (& $has @('RazerCortex', 'RazerCortex.Shell')) { & $add 'razer' 'Razer Cortex' 'on' 'Razer Cortex is running. It can show an FPS overlay and changes background apps while you play.' 'Quit Razer Cortex from the tray, or turn off its in-game FPS display.' }
+    if (& $has @('fpsmon64', 'fpsmon32', 'FPSMonitor', 'CapFrameX', 'NZXT CAM')) { & $add 'monitor' 'FPS monitoring overlay' 'on' 'A monitoring app that can draw an in-game overlay is running.' 'Close it, or turn off its in-game overlay, when you are not measuring.' }
+
+    if (& $has @('steam')) {
+        $path = Get-SteamUserConfigPath
+        if ($path) {
+            try {
+                if (Test-SteamOverlayEnabled -ConfigText ([System.IO.File]::ReadAllText($path))) {
+                    & $add 'steam' 'Steam overlay' 'light' 'The Steam overlay is on. It is light on most PCs, but it is one more thing hooked into the game. You need it for Shift+Tab and for the shop in some games.' 'Steam > Settings > In Game: turn off "Enable the Steam Overlay while in-game". For Apex only: right-click Apex > Properties > General.' 'steam-ingame'
+                }
+            } catch { }
+        }
+    }
+    if (& $has @('Discord', 'DiscordPTB', 'DiscordCanary')) { & $add 'discord' 'Discord overlay' 'unknown' 'Discord is running. Riftline cannot read whether its overlay is on, so check it yourself.' 'Discord > User Settings > Game Overlay: turn it off if you do not use it.' }
+    if (& $has @('RadeonSoftware')) { & $add 'amd' 'AMD overlay' 'unknown' 'AMD Software is running. Riftline cannot read whether its in-game overlay is on, so check it yourself.' 'AMD Software > Settings > Preferences: turn off In-Game Overlay if you do not use it.' }
+    return $found.ToArray()
+}
+
+function Invoke-OverlaySelfTest {
+    if (-not (Test-SteamOverlayEnabled -ConfigText '"system" { "EnableGameOverlay" "1" }')) { throw 'Self-test failed: the Steam overlay was not seen as on.' }
+    if (Test-SteamOverlayEnabled -ConfigText '"system" { "EnableGameOverlay" "0" }') { throw 'Self-test failed: the Steam overlay was not seen as off.' }
+    $apps = '"apps" { "570" { "OverlayAppEnable" "0" } "1172470" { "cloud" { "x" "1" } "OverlayAppEnable" "FLAG" } }'
+    if (Test-SteamOverlayEnabled -ConfigText ($apps -replace 'FLAG', '0')) { throw 'Self-test failed: an overlay turned off for Apex was reported as on.' }
+    if (-not (Test-SteamOverlayEnabled -ConfigText ($apps -replace 'FLAG', '1'))) { throw 'Self-test failed: another game''s overlay setting was used for Apex.' }
+    if (@(Get-RiftlineOverlays -Running @('explorer', 'notepad')).Count -ne 0) { throw 'Self-test failed: overlays were reported without any running.' }
+    $ids = @(Get-RiftlineOverlays -Running @('RTSS', 'Overwolf', 'Discord') | ForEach-Object { "$($_.id):$($_.state)" }) -join ','
+    if ($ids -ne 'rtss:on,overwolf:on,discord:unknown') { throw "Self-test failed: overlay detection returned $ids." }
+}
+
 function Invoke-PcFixSelfTest {
     $root = 'HKCU:\Software\RiftlineSelfTest'
     $savedRoot = $env:RIFTLINE_PC_HKCU

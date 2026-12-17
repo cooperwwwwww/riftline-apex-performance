@@ -1211,7 +1211,7 @@ function hydrate(state) {
   $('#nativeResolution').textContent = `Native ${state.native.width} × ${state.native.height}${state.native.refresh ? ` · ${state.native.refresh} Hz` : ''}`;
   const refreshStatus = $('#refreshStatus');
   if (refreshStatus) refreshStatus.textContent = state.native.refresh ? `Your monitor reports ${state.native.refresh} Hz` : '';
-  $('#recommendedName').textContent = state.hardware.label;
+  $('#recommendedName').textContent = String(state.hardware.label || '').toLowerCase().replace(/^./, letter => letter.toUpperCase());
   $('#configPath').textContent = state.configPath;
   $('#configStatus').textContent = state.configExists ? 'Connected' : 'Start Apex once to create this file';
   $('#steamPath').textContent = state.installKind === 'ea' ? 'Apex is installed through the EA app' : state.steamPath || 'Steam installation not detected';

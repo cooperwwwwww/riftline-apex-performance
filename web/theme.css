@@ -414,3 +414,127 @@ body.has-change-bar .toast-stack { bottom: 84px; }
 button.connection { width: 100%; padding: 6px 0; border: 0; background: none; text-align: left; cursor: pointer; }
 button.connection:hover span, button.connection:focus-visible span { color: #fff; text-decoration: underline; }
 .modal-detail { max-height: 240px; margin: 12px 0 0; padding: 12px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: #0a0e14; color: #b3bdc9; font: 11px/1.6 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+
+/* ===================== Build 42: polish ===================== */
+/* Segoe UI turns into its Black cut above 700, which smeared small text. Three weights are enough. */
+.button, .review-button, .explain-toggle, .nav-item, .subtabs button, .choice-row button, .segmented button, .preset-actions button,
+.command-actions button, .safety-action button, .profile-manager button, .game-switch button, .change-bar button, .text-button,
+.guide-pick, .load-label, .load-label b, .connection, .build, .value-pill, .guide-chips span, .setting-card select, .control-row select,
+.control-grid select, .resolution-fields input, .dual-fields select, .ratio-builder input, .ratio-builder span, .catalog-label,
+.pc-summary, .pc-status, .detail-stats strong, .engine-preview strong, .import-row button, .quick-sets button { font-weight: 600 !important; }
+h1, h2, h3, .setting-title h3, .toggle-card h3, .control-row strong, .brief-card h3, .launch-ready strong { font-weight: 700 !important; }
+.page-heading h1 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 32px; letter-spacing: -.02em; line-height: 1.15; }
+.hero-copy h2 { font-size: 30px; letter-spacing: -.02em; text-transform: none; }
+.eyebrow, .section-heading .eyebrow, .group-heading small, .path-card span, .safety-action span, .detail-stats span, .hardware-card span,
+.launch-ready > span, .profile-card > span, .impact-badge span { font-weight: 600 !important; letter-spacing: .02em !important; text-transform: none !important; font-size: 12px !important; color: #8b98a8; }
+
+/* The page title already says where you are. */
+.page-heading .eyebrow { display: none; }
+.page-heading > div > p:last-child { margin-top: 6px; }
+
+/* One description per setting: with Explain on, the fuller text replaces the short one. */
+.explain-on .setting-title > div > p:has(~ .guide-inline), .explain-on .toggle-card > div > p:has(~ .guide-inline),
+.explain-on .control-row > span > small:has(~ .guide-inline), .explain-on .inline-toggle > span > small:has(~ .guide-inline) { display: none; }
+.guide-inline { margin-top: 7px; }
+.guide-inline p { max-width: 68ch; }
+.guide-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 9px; }
+.guide-chips span { color: #7d8998; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.guide-chips .guide-pick { color: #8fd6b1; font-size: 12px; line-height: 1.45; }
+
+/* Dropdowns line up from card to card. */
+.setting-title > div:first-child { flex: 1 1 auto; min-width: 0; }
+.setting-title > select, .setting-title > input { flex: 0 0 190px; width: 190px; min-width: 0 !important; margin-top: 0; }
+.setting-title > .value-pill { flex: 0 0 auto; white-space: nowrap; }
+.value-pill { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.setting-card .step { display: none; }
+.setting-card code { font-size: 11px; }
+
+/* Advanced: the open group uses the whole width. */
+.advanced-grid > .settings-group { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.advanced-grid > .settings-group > .group-heading, .advanced-grid > .settings-group > .control-grid { grid-column: 1 / -1; }
+.advanced-grid > .settings-group.tab-hidden { display: none; }
+.advanced-grid > .settings-group > .control-row:nth-child(even) { border-right: 1px solid var(--line); }
+.control-row { align-items: flex-start; }
+.group-heading small { display: none; }
+
+/* Safety: no half-empty rows. */
+.safety-grid > .safety-action { grid-column: 1 / -1; padding: 18px 20px; }
+.safety-action h3 { margin: 3px 0; font-size: 16px; }
+.safety-action p { max-width: 70ch; }
+.safety-action button { font-size: 13px; }
+
+/* Labels that are not buttons stop looking like them; the one that is a button looks like one. */
+.safe-badge { display: none; }
+button.preset-pill { height: 40px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface-2); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; cursor: pointer; }
+button.preset-pill:hover { border-color: rgba(255, 255, 255, .35); }
+.preset-actions button { font-size: 13px; }
+
+/* Apply only lights up when there is something to apply. */
+body:not(.has-change-bar) .top-actions [data-apply] { background: var(--surface-2); border-color: var(--line); color: #8b98a8; box-shadow: none; }
+.button-primary { box-shadow: none; }
+.button { font-size: 13px; }
+
+/* Overview */
+.profile-card { display: flex; flex-direction: column; min-height: 0; padding: 18px; gap: 4px; }
+.profile-card > span { order: 0; color: #fff !important; font-size: 16px !important; font-weight: 700 !important; }
+.profile-card strong { order: 1; margin: 0; color: #a3aebb; font-size: 13px; font-weight: 400; line-height: 1.5; }
+.profile-card small { order: 2; margin: 4px 0 0; color: #7d8998; font-size: 12px; }
+.profile-card em { order: 3; margin-top: 12px; color: #ff9a8d; font-size: 13px; font-weight: 600; text-transform: none; }
+.preset-capture-grid button small { display: none; }
+.preset-capture-grid button span { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.section-heading { margin: 30px 0 14px; }
+.section-heading .eyebrow { display: none; }
+.section-heading h2 { margin: 0; font-size: 20px; }
+.section-heading > p { max-width: 460px; }
+.profile-manager > div > span { font-size: 12.5px; line-height: 1.5; }
+.profile-manager button { font-size: 13px; }
+.profile-manager input, .profile-manager select { font-size: 13px; }
+
+/* Small print that was too small to read. */
+.engine-preview-copy p, .engine-preview-copy small, .preview-meta small, .preview-meta span, .preview-meta strong,
+.command-panel label, .command-panel small, .command-panel input, .command-library-heading label, .command-library-heading input,
+.command-library-heading span, .quick-sets span, .segment-note, .catalog-label, .aspect-panel small, .aspect-legend, .launch-ready p { font-size: 12px !important; letter-spacing: 0; text-transform: none; }
+.preview-meta { display: none; }
+.load-label { font-size: 11.5px; letter-spacing: 0; text-transform: none; }
+.connection, .build { font-size: 12px; letter-spacing: 0; text-transform: none; }
+.load-estimate { padding: 12px 14px; }
+.detail-stats strong { font-size: 13px; }
+
+@media (max-width: 1180px) {
+  .advanced-grid > .settings-group { grid-template-columns: 1fr; }
+  .advanced-grid > .settings-group > .control-row:nth-child(even) { border-right: 0; }
+  .setting-title > select, .setting-title > input { flex-basis: 170px; width: 170px; }
+}
+/* Nothing to show when a setting costs no FPS and changes no visuals. */
+.guide-chips:not(:has(i.on)) > span:has(.impact-dots) { display: none; }
+.page-heading { align-items: center; }
+.command-tools button, .command-library-heading label span, .command-library-heading input, .command-panel label, .command-panel button,
+.command-meta span, .share-card p, #commandLength, .profile-manager b { font-weight: 600 !important; }
+.command-presets > span, .command-panel small, .command-panel label, .share-card div > span, .aspect-panel .comparison span, .geometry-key,
+.language-status, .all-settings-tools label > span, .resolution-fields label, .dual-fields label, .fov-fields label, .ratio-builder > span, .ratio-builder label { font-size: 12px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+.command-presets button, .command-panel button { font-size: 12.5px; font-weight: 600; }
+.geometry-key { gap: 16px; margin: 12px 0 8px; }
+.change-bar .button, .change-bar > button { white-space: nowrap; flex: 0 0 auto; }
+.load-estimate { grid-template-columns: minmax(0, 1fr); }
+.load-label { min-width: 0; flex-wrap: wrap; white-space: normal; }
+.load-bar { min-width: 0; width: 100%; }
+.preset-capture-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.all-actions button:first-child { background: #151d28; border-color: var(--line-strong); color: #fff; }
+.all-actions button { font-weight: 600; font-size: 12.5px; }
+.all-actions button:hover { border-color: rgba(255, 255, 255, .35); }
+.all-facts small, .all-count, .pc-status, .pc-fix b { font-size: 12px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+.all-facts b, .all-chips button { font-weight: 600; }
+.all-page-heading { color: #fff; font-size: 17px; letter-spacing: 0; text-transform: none; }
+.control-grid { gap: 18px; }
+.control-grid > label:not(.inline-toggle) { display: flex; flex-direction: column; }
+.control-grid > label:not(.inline-toggle) select { margin-top: auto; font-size: 13px; }
+.control-grid .guide-inline { margin: 0 0 12px; }
+.control-grid .guide-inline p { font-weight: 400; }
+.control-grid > label > span:first-child { color: #fff; font-size: 13px; font-weight: 700; }
+.inline-toggle { align-items: flex-start; }
+.inline-toggle > span > strong { display: block; white-space: nowrap; }
+.sidebar > * { flex-shrink: 0; }
+.search-wrap { flex: 0 0 44px; }
+.explain-on .inline-toggle > span > strong { display: inline-block; }
+.preset-actions button { white-space: nowrap; }
+@media (max-width: 1180px) { .game-switch { grid-template-columns: minmax(0, 1fr); } }
