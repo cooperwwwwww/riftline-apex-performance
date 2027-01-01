@@ -109,6 +109,13 @@ https://github.com/cooperwwwwww/riftline-apex-performance
 
 $apexZip = Join-Path $OutDir "Riftline-Apex-build-$build.zip"
 if (Test-Path -LiteralPath $apexZip) { Remove-Item -LiteralPath $apexZip -Force }
-[System.IO.Compression.ZipFile]::CreateFromDirectory($work, $apexZip)
+# Written entry by entry: CreateFromDirectory stores backslashes here, which some unzip tools mishandle.
+$zip = [System.IO.Compression.ZipFile]::Open($apexZip, 'Create')
+try {
+    foreach ($file in Get-ChildItem -LiteralPath $work -Recurse -File) {
+        $entry = $file.FullName.Substring($work.Length + 1).Replace('\', '/')
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $entry, 'Optimal')
+    }
+} finally { $zip.Dispose() }
 Remove-Item -LiteralPath $work -Recurse -Force
 Get-Item -LiteralPath $apexZip, $fullZip | ForEach-Object { "$($_.Name)  $([math]::Round($_.Length / 1MB, 1)) MB" }
