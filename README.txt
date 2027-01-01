@@ -1,4 +1,4 @@
-RIFTLINE - APEX PERFORMANCE SUITE 42.0
+RIFTLINE - APEX PERFORMANCE SUITE 43.0
 ======================================
 
 WHAT THIS IS
@@ -19,6 +19,15 @@ QUICK START - ONLY THREE STEPS
 
 That is all most people need. Display, Visuals, Advanced, Launch, and Safety are
 optional. If an action fails, Riftline shows the exact error in the app.
+
+WHAT CHANGED IN 43.0
+--------------------
+- Launch through Steam or the EA app. Launch page > Launch with: Automatic,
+  Steam or EA app. The EA app gets your launch commands too. Riftline never
+  starts a game download.
+- Finds EA app installs in their usual folders even when the EA app has lost
+  its registry entry.
+- A separate Apex-only download (Riftline-Apex) with no other games in it.
 
 WHAT CHANGED IN 42.0
 --------------------

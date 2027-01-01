@@ -2,26 +2,24 @@
 
 Riftline is a Windows app for getting more FPS and less input lag in **Apex Legends**. It also handles Overwatch 2 and several Unreal Engine games.
 
-Every change can be undone. Riftline backs up your settings files before it writes to them. It doesn't inject code, modify game files or touch Easy Anti-Cheat. Apex still starts through Steam as usual.
+Every change can be undone. Riftline backs up your settings files before it writes to them. It doesn't inject code, modify game files or touch Easy Anti-Cheat. Apex still starts through Steam or the EA app as usual.
 
-## Two versions
+## Download
+
+Get either one from the [latest release](https://github.com/cooperwwwwww/riftline-apex-performance/releases/latest):
 
 | | **Riftline Apex** | **Riftline** |
 |---|---|---|
+| File | `Riftline-Apex-build-….zip` | `Riftline-build-….zip` |
 | Games | Apex Legends only | Apex Legends, Overwatch 2, THE FINALS, ARC Raiders, Fortnite, Marvel Rivals and more |
-| Start-up | Faster. It doesn't look for other games. | Finds the games you have installed |
-| Open it with | `Riftline-Apex.vbs` or the **Riftline Apex** desktop shortcut | `Riftline.exe` or the **Riftline** desktop shortcut |
+| Apex on Steam or the EA app | Both | Both |
 
-Both versions are in the same folder and share the same settings, backups and profiles.
-
-**To make Apex-only the default**, so `Riftline.exe` and a taskbar pin open Riftline Apex: create a file named `edition.txt` containing `apex` in `%LOCALAPPDATA%\ApexPerformanceHelper`. With that file in place, `Riftline-All.vbs` still opens every game.
-
-## Get it
-
-1. Download the ZIP from the [latest release](https://github.com/cooperwwwwww/riftline-apex-performance/releases/latest).
-2. Extract the whole ZIP to a normal folder, such as your Desktop. Don't run it from inside the ZIP.
-3. Double-click **`CREATE-DESKTOP-SHORTCUT.cmd`**. It puts both shortcuts on your desktop: **Riftline** and **Riftline Apex**.
+1. Extract the whole ZIP to a normal folder, such as your Desktop. Don't run it from inside the ZIP.
+2. Double-click **`CREATE-DESKTOP-SHORTCUT.cmd`** to put a shortcut on your desktop.
+3. Just installed Apex? Open it once, get to the lobby, then close it. Apex only creates its settings files then.
 4. Close Apex, open Riftline, pick a preset, check it under **Review**, then press **Apply changes**.
+
+Both share the same settings, backups and profiles. The full version can also open as Apex only, with the **Riftline Apex** shortcut it creates.
 
 You need Windows 10 or 11 and the Microsoft Edge WebView2 Runtime. Windows 11 already includes WebView2.
 
@@ -35,8 +33,8 @@ You need Windows 10 or 11 and the Microsoft Edge WebView2 Runtime. Windows 11 al
 - **Field of view.** You can set any FOV from 1 to 179, including decimals such as 104.5, not just the 70–110 the game's menu allows.
 - **Visuals and Advanced.** Every graphics setting, with pictures captured in Apex, plus engine-level shadow, distance and particle controls.
 - **Launch.**
-  - Builds your Steam launch options from a checked list of commands: FPS cap, lobby FPS, raw input, crosshair colour and more.
-  - Launches Apex through Steam with them.
+  - Builds your launch options from a checked list of commands: FPS cap, lobby FPS, raw input, crosshair colour and more.
+  - Launches Apex with them through **Steam or the EA app**. Pick one under **Launch with**, or leave it on Automatic.
 - **All settings.** Every setting on one page, showing what it does, how much FPS it costs, its current value and what competitive players pick.
 - **Search.** Press `Ctrl+K` to search. It understands everyday words ("crosshair", "blurry", "input lag") and small typos.
 - **PC Check.** It checks the Windows settings that most often cost FPS:

@@ -504,8 +504,12 @@ function Open-RiftlineWindowsSetting {
 }
 
 # Overwatch 2 and the Games page live in their own file.
-. (Join-Path $PSScriptRoot 'games\Overwatch.ps1')
-. (Join-Path $PSScriptRoot 'games\Unreal.ps1')
+# The Apex-only download leaves them out, and is then always the Apex edition.
+$script:RiftlineApexOnly = -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'games\Overwatch.ps1'))
+if (-not $script:RiftlineApexOnly) {
+    . (Join-Path $PSScriptRoot 'games\Overwatch.ps1')
+    . (Join-Path $PSScriptRoot 'games\Unreal.ps1')
+}
 . (Join-Path $PSScriptRoot 'games\PcFixes.ps1')
 
 function Get-CommonLowValues {
@@ -1063,13 +1067,70 @@ function Get-SteamExecutable {
 
 # The EA app version of Apex writes its folder here (Steam installs are found through Steam instead).
 function Get-EaApexFolder {
+    $folders = [System.Collections.Generic.List[string]]::new()
     $keys = if ($env:RIFTLINE_EA_KEY) { @($env:RIFTLINE_EA_KEY) } elseif ($ConfigPathOverride) { @() } else { @('HKLM:\SOFTWARE\Respawn\Apex', 'HKLM:\SOFTWARE\WOW6432Node\Respawn\Apex') }
-    foreach ($key in $keys) {
-        $folder = [string](Get-RegistryValueOrNull -Path $key -Name 'Install Dir')
-        if (-not $folder) { continue }
+    foreach ($key in $keys) { $folders.Add([string](Get-RegistryValueOrNull -Path $key -Name 'Install Dir')) }
+    # The EA app sometimes loses that key, so its usual folders are checked too.
+    if (-not $ConfigPathOverride) {
+        foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}) + @(Get-FixedDriveRoots)) {
+            if (-not $base) { continue }
+            foreach ($name in 'EA Games\Apex', 'EA Games\Apex Legends', 'Origin Games\Apex', 'Origin Games\Apex Legends') { $folders.Add((Join-Path $base $name)) }
+        }
+    }
+    foreach ($folder in $folders) {
+        # Steam's copy can write the same key; that one is launched through Steam.
+        if (-not $folder -or $folder -match '(?i)\\steamapps\\') { continue }
         foreach ($exe in 'r5apex_dx12.exe', 'r5apex.exe') { if (Test-Path -LiteralPath (Join-Path $folder $exe)) { return $folder.TrimEnd('\') } }
     }
     return $null
+}
+
+# The EA app knows games by the content IDs in the installer data of the installed copy.
+function Get-EaApexOfferIds {
+    param([AllowEmptyString()][AllowNull()][string]$Folder)
+    $ids = @()
+    if ($Folder) {
+        $path = Join-Path $Folder '__Installer\installerdata.xml'
+        try {
+            if (Test-Path -LiteralPath $path) {
+                $ids = @([regex]::Matches([System.IO.File]::ReadAllText($path), '(?i)<contentID>\s*([A-Za-z0-9._:-]{1,64})\s*</contentID>') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique -First 12)
+            }
+        } catch { }
+    }
+    if (-not $ids.Count) { $ids = @('194908', 'Origin.OFR.50.0002694') }
+    return ($ids -join ',')
+}
+
+function Get-EaRunUri {
+    param([AllowEmptyString()][string]$LaunchOptions, [AllowEmptyString()][AllowNull()][string]$Folder)
+    $LaunchOptions = Normalize-RiftlineLaunchOptions -LaunchOptions $LaunchOptions
+    Assert-LaunchOptionsSafe -LaunchOptions $LaunchOptions
+    # No autoDownload: choosing EA without having the game there must never start a huge download.
+    $uri = "origin2://game/launch?offerIds=$(Get-EaApexOfferIds -Folder $Folder)"
+    if (-not [string]::IsNullOrWhiteSpace($LaunchOptions)) { $uri += '&cmdParams=' + [System.Uri]::EscapeDataString($LaunchOptions.Trim()) }
+    return $uri
+}
+
+# Which launcher starts Apex: 'auto' (the one Apex is installed with), 'steam' or 'ea'.
+function Get-ApexLauncherPath { return (Join-Path (Join-Path $env:LOCALAPPDATA 'ApexPerformanceHelper') 'launcher.txt') }
+function Get-ApexLauncherChoice {
+    try {
+        $path = Get-ApexLauncherPath
+        if (Test-Path -LiteralPath $path) { $value = [System.IO.File]::ReadAllText($path).Trim().ToLowerInvariant(); if ($value -in @('steam', 'ea')) { return $value } }
+    } catch { }
+    return 'auto'
+}
+function Set-ApexLauncherChoice {
+    param([Parameter(Mandatory)][string]$Choice)
+    if ($Choice -notin @('auto', 'steam', 'ea')) { throw 'Choose Automatic, Steam or EA app.' }
+    $path = Get-ApexLauncherPath
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+    [System.IO.File]::WriteAllText($path, $Choice.ToLowerInvariant(), [System.Text.UTF8Encoding]::new($false))
+}
+function Get-ApexLauncherInfo {
+    $steam = [bool](Get-SteamManifestPath); $ea = [bool](Get-EaApexFolder); $choice = Get-ApexLauncherChoice
+    $uses = if ($choice -ne 'auto') { $choice } elseif ($steam) { 'steam' } elseif ($ea) { 'ea' } else { '' }
+    return [pscustomobject]@{ choice = $choice; uses = $uses; steam = $steam; ea = $ea; eaApp = [bool](Get-EaAppPath) }
 }
 
 function Get-EaAppPath {
@@ -1134,6 +1195,9 @@ function Get-ApexDetectionReport {
     }
     $install = Get-ApexInstallFolder
     $lines.Add("Apex install: $(if ($install) { "$install ($(Get-ApexInstallKind))" } else { 'not found' })")
+    $launcher = Get-ApexLauncherInfo
+    $lines.Add("EA app: $(if ($launcher.eaApp) { 'installed' } else { 'not found' }), Apex in EA app: $(if ($launcher.ea) { Get-EaApexFolder } else { 'not found' })")
+    $lines.Add("Launch with: $($launcher.choice)$(if ($launcher.choice -eq 'auto') { " (uses $(if ($launcher.uses) { $launcher.uses } else { 'nothing found' }))" })")
     $lines.Add("Apex running: $(Test-ApexRunning)")
     $names = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^(r5apex|EAAntiCheat)' } | ForEach-Object { $_.ProcessName } | Select-Object -Unique)
     if ($names.Count) { $lines.Add("  Processes: $($names -join ', ')") }
@@ -1408,8 +1472,19 @@ function Get-SteamRunUri {
 function Launch-Apex {
     param([AllowEmptyString()][string]$LaunchOptions = '')
     $LaunchOptions = Normalize-RiftlineLaunchOptions -LaunchOptions $LaunchOptions
-    $manifest = Get-SteamManifestPath
-    if ($manifest) {
+    $launcher = Get-ApexLauncherInfo
+    if ($launcher.uses -eq 'ea') {
+        $eaApp = Get-EaAppPath
+        if (-not $eaApp) { throw 'The EA app was not found on this PC. Install it from ea.com, or choose Steam under "Launch with".' }
+        $uri = Get-EaRunUri -LaunchOptions $LaunchOptions -Folder (Get-EaApexFolder)
+        Save-LaunchOptions -LaunchOptions $LaunchOptions
+        # EALauncher.exe is what Windows itself uses for these links; EADesktop.exe would only open the app.
+        Start-Process -FilePath $eaApp -ArgumentList "`"$uri`""
+        if ($launcher.ea) { return 'Apex is starting through the EA app with your launch commands.' }
+        return 'The EA app was asked to start Apex, but Riftline did not find an EA install of Apex on this PC. If it does not start, install Apex in the EA app or choose Steam.'
+    }
+    if ($launcher.uses -eq 'steam') {
+        if (-not $launcher.steam) { throw 'Apex is not installed through Steam on this PC. Choose Automatic or EA app under "Launch with" on the Launch page.' }
         Save-LaunchOptions -LaunchOptions $LaunchOptions
         $steamExecutable = Get-SteamExecutable
         if ($steamExecutable) {
@@ -1422,15 +1497,26 @@ function Launch-Apex {
         Write-Host 'Apex launch request sent with the helper-managed commands.' -ForegroundColor Green
         return
     }
-    if (Get-EaApexFolder) {
-        # The EA app does not accept launch commands from other programs, so they are only saved here.
-        Save-LaunchOptions -LaunchOptions $LaunchOptions
-        $eaApp = Get-EaAppPath
-        if (-not $eaApp) { throw 'Apex is installed through the EA app, but the EA app itself was not found. Open it yourself and press Play.' }
-        Start-Process -FilePath $eaApp
-        return 'Your Apex is the EA app version, so the EA app is opening. Press Play there. To use your launch commands, copy them from the Launch page into the EA app: Apex Legends > Manage > View properties > Advanced launch options.'
-    }
-    throw 'Riftline could not find Apex through Steam or the EA app. Start Apex from your normal launcher.'
+    throw 'Riftline could not find Apex through Steam or the EA app. Start Apex once from your normal launcher, or pick one under "Launch with" on the Launch page.'
+}
+
+function Invoke-LauncherSelfTest {
+    $savedOld = $env:LOCALAPPDATA; $folder = Join-Path $env:TEMP 'riftline-launcher-selftest'
+    try {
+        Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+        [void][System.IO.Directory]::CreateDirectory((Join-Path $folder '__Installer'))
+        $env:LOCALAPPDATA = $folder
+        if ((Get-ApexLauncherChoice) -ne 'auto') { throw 'Self-test failed: the launcher does not start as Automatic.' }
+        Set-ApexLauncherChoice -Choice 'ea'
+        if ((Get-ApexLauncherInfo).uses -ne 'ea') { throw 'Self-test failed: the EA launcher choice was not kept.' }
+        $rejected = $false; try { Set-ApexLauncherChoice -Choice 'epic' } catch { $rejected = $true }
+        if (-not $rejected) { throw 'Self-test failed: an unknown launcher was accepted.' }
+        if ((Get-EaRunUri -LaunchOptions '' -Folder '') -ne 'origin2://game/launch?offerIds=194908,Origin.OFR.50.0002694') { throw 'Self-test failed: the EA link without installer data is wrong.' }
+        [System.IO.File]::WriteAllText((Join-Path $folder '__Installer\installerdata.xml'), '<DiPManifest><contentIDs><contentID>1001</contentID><contentID>1002</contentID><contentID>1001</contentID><contentID>"&amp;bad</contentID></contentIDs></DiPManifest>')
+        $uri = Get-EaRunUri -LaunchOptions '+fps_max 240 -novid' -Folder $folder
+        if ($uri -ne 'origin2://game/launch?offerIds=1001,1002&cmdParams=%2Bfps_max%20240%20-novid') { throw "Self-test failed: the EA link is wrong: $uri" }
+        if ($uri -match '["\s]') { throw 'Self-test failed: the EA link is not safe to pass on.' }
+    } finally { $env:LOCALAPPDATA = $savedOld; Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 function Show-Inspection {
@@ -1607,8 +1693,8 @@ function Invoke-SelfTest {
     Remove-CustomProfile -Name 'Self Test'
     if (@(Get-CustomProfiles | Where-Object { $_.Name -eq 'Self Test' }).Count -ne 0) { throw 'Self-test failed: custom profile was not removed.' }
     Remove-CustomProfile -Name 'Second Test'
-    Invoke-OverwatchSelfTest
-    Invoke-UnrealSelfTest
+    if (-not $script:RiftlineApexOnly) { Invoke-OverwatchSelfTest; Invoke-UnrealSelfTest }
+    Invoke-LauncherSelfTest
     Invoke-PcFixSelfTest
     Invoke-OverlaySelfTest
     # EA app installs are found through their registry key, and only when the game is really there.
@@ -1785,6 +1871,7 @@ function Get-RiftlineEdition {
     # Riftline-Apex.vbs sets RIFTLINE_EDITION=apex and Riftline-All.vbs sets it to all. Without either,
     # edition.txt in the helper folder holds this PC's default ("apex"), so Riftline.exe itself, for
     # example from a taskbar pin, can open the Apex edition.
+    if ($script:RiftlineApexOnly) { return 'apex' }
     $fromEnv = "$env:RIFTLINE_EDITION".Trim().ToLowerInvariant()
     if ($fromEnv -in @('apex', 'all')) { return $fromEnv }
     try {
@@ -1813,6 +1900,7 @@ function Get-RiftlineState {
         configExists = (Test-Path -LiteralPath $configPath)
         configLocked = (Get-ApexConfigLockState)
         steamPath = $(if ($steam) { $steam } else { '' })
+        launcher = (Get-ApexLauncherInfo)
         installKind = (Get-ApexInstallKind)
         launchOptions = (Get-SavedLaunchOptions)
         reticleColor = $reticleColor
@@ -1823,7 +1911,7 @@ function Get-RiftlineState {
         current = (Get-RiftlineCurrentSettings)
         apexRunning = (Test-ApexRunning)
         edition = (Get-RiftlineEdition)
-        version = 42
+        version = 43
     }
 }
 
@@ -1840,6 +1928,7 @@ function Get-RiftlineLiveState {
         ok = $true
         configPath = (Get-VideoConfigPath)
         installKind = (Get-ApexInstallKind)
+        launcher = (Get-ApexLauncherInfo)
         configExists = (Test-Path -LiteralPath (Get-VideoConfigPath))
         configLocked = (Get-ApexConfigLockState)
         launchOptions = (Get-SavedLaunchOptions)
@@ -1910,6 +1999,7 @@ function Invoke-RiftlineAction {
             Invoke-RiftlineApply -Body $Body
             return (Add-RiftlineLiveState @{ message = 'Graphics, latency, FOV, reticle, and launch settings were backed up and applied.' })
         }
+        'set-launcher' { Set-ApexLauncherChoice -Choice ([string]$Body.choice); return [pscustomobject]@{ ok = $true; launcher = (Get-ApexLauncherInfo) } }
         'launch' { $note = [string](Launch-Apex -LaunchOptions ([string]$Body.launchOptions)); return [pscustomobject]@{ ok = $true; message = $note } }
         'detect-report' { return (Get-ApexDetectionReport) }
         'watch-game' { return (Wait-ApexChange -Known ([string]$Body.known) -Seconds ([int]$Body.seconds)) }

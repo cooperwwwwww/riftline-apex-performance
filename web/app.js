@@ -477,7 +477,27 @@ function applyLiveState(live) {
   resetBaseline();
 }
 
+// Steam or EA app: shows the saved choice and says plainly what Launch will do.
+function setLauncher(launcher) {
+  if (!launcher) return;
+  appState = { ...(appState || {}), launcher };
+  $$('[data-launcher]').forEach(button => { const on = button.dataset.launcher === launcher.choice; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
+  const name = launcher.uses === 'ea' ? 'EA app' : launcher.uses === 'steam' ? 'Steam' : '';
+  const found = launcher.uses === 'ea' ? launcher.ea : launcher.steam;
+  const note = !name ? 'Apex was not found in Steam or the EA app. Install it, or pick the launcher you use.'
+    : launcher.uses === 'ea' && !launcher.eaApp ? 'The EA app is not installed on this PC.'
+    : !found ? `Apex was not found in ${name === 'Steam' ? 'Steam' : 'the EA app'} on this PC, so it may not start.`
+    : launcher.choice === 'auto' ? `Apex is installed through ${name === 'Steam' ? 'Steam' : 'the EA app'}, so that is what starts it.`
+    : `Starts Apex through ${name === 'Steam' ? 'Steam' : 'the EA app'} with your launch commands.`;
+  $('#launcherNote').textContent = note;
+  $('#launcherNote').classList.toggle('warn', !name || !found);
+  $('#steamPath').textContent = name || 'Not found';
+  $('#steamStatus').textContent = note;
+  $$('.top-actions [data-launch]').forEach(button => { button.title = name ? `Start Apex through ${name === 'Steam' ? 'Steam' : 'the EA app'}` : 'Start Apex'; });
+}
+
 function setConnection(state) {
+  setLauncher(state.launcher);
   const connection = $('.connection');
   connection.classList.toggle('offline', !state.configExists);
   connection.classList.toggle('warning', Boolean(state.configExists && state.apexRunning));
@@ -881,10 +901,10 @@ async function launchApex() {
     if (choice === 'confirm') { if (!(await applyAll())) return; launchOptions = buildCommand(); }
     else launchOptions = appState?.launchOptions || '';
   } else if (!validateBeforeWrite()) return;
-  await withBusy('Starting Apex through Steam…', async () => {
+  await withBusy(appState?.launcher?.uses === 'ea' ? 'Starting Apex through the EA app…' : 'Starting Apex through Steam…', async () => {
     try {
       const result = await api('/api/launch', { launchOptions });
-      showToast('Launch request sent', result.message || 'Apex is starting through Steam.', 'success', null, result.message ? 15000 : 0);
+      showToast('Launch request sent', result.message || 'Apex is starting through Steam.', 'success', null, result.message ? 9000 : 0);
     } catch (error) { showToast('Could not launch Apex', error.message, 'error'); }
   });
 }
@@ -974,6 +994,10 @@ async function showDetection() {
 }
 
 function bindEvents() {
+  $$('[data-launcher]').forEach(button => button.addEventListener('click', async () => {
+    try { setLauncher((await api('/api/set-launcher', { choice: button.dataset.launcher })).launcher); }
+    catch (error) { showToast('Could not change the launcher', error.message, 'error'); }
+  }));
   $('.connection').addEventListener('click', showDetection);
   $$('[data-page]').forEach(button => button.addEventListener('click', () => openPage(button.dataset.page)));
   $$('[data-segment]').forEach(group => $$('button', group).forEach(button => button.addEventListener('click', () => {
@@ -1214,8 +1238,6 @@ function hydrate(state) {
   $('#recommendedName').textContent = String(state.hardware.label || '').toLowerCase().replace(/^./, letter => letter.toUpperCase());
   $('#configPath').textContent = state.configPath;
   $('#configStatus').textContent = state.configExists ? 'Connected' : 'Start Apex once to create this file';
-  $('#steamPath').textContent = state.installKind === 'ea' ? 'Apex is installed through the EA app' : state.steamPath || 'Steam installation not detected';
-  $('#steamStatus').textContent = state.installKind === 'ea' ? 'Launch opens the EA app' : state.installKind === 'steam' ? 'Official launcher ready' : 'Apex was not found in Steam or the EA app';
   const voiceLanguages = state.installedVoiceLanguages || [];
   const languageStatus = $('#languageStatus');
   if (languageStatus) languageStatus.textContent = `Steam language: ${state.steamLanguage || 'unknown'} · Installed voice: ${voiceLanguages.length ? voiceLanguages.join(', ') : 'none detected'}`;

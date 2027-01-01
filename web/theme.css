@@ -538,3 +538,10 @@ body:not(.has-change-bar) .top-actions [data-apply] { background: var(--surface-
 .explain-on .inline-toggle > span > strong { display: inline-block; }
 .preset-actions button { white-space: nowrap; }
 @media (max-width: 1180px) { .game-switch { grid-template-columns: minmax(0, 1fr); } }
+
+/* Build 43: Steam or EA app */
+.launcher-pick { margin: 14px 0 0; }
+.launcher-pick > span { display: block; color: #a3aebb; font-size: 12px; font-weight: 600; }
+.launcher-pick .segmented { margin-top: 6px; }
+#launcherNote { margin: 10px 0 4px; }
+#launcherNote.warn { color: #f2b37f; }
